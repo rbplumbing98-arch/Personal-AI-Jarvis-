@@ -101,35 +101,60 @@ class Store(context: Context) {
             if (v.isBlank()) secretPrefs.edit().remove("nvidia_key").apply() else putEncrypted("nvidia_key", v)
         }
 
+    /** QwenCloud key is encrypted with Android Keystore AES-GCM. */
+    var qwenApiKey: String
+        get() = secretPrefs.getString("qwen_key", null)?.let { decrypt(it) }.orEmpty()
+        set(v) {
+            if (v.isBlank()) secretPrefs.edit().remove("qwen_key").apply() else putEncrypted("qwen_key", v)
+        }
+
+    var qwenBaseUrl: String
+        get() = sp.getString("qwen_base_url", "https://ap-southeast-1.maas.qwencloudapi.com/compatible-mode/v1") ?: "https://ap-southeast-1.maas.qwencloudapi.com/compatible-mode/v1"
+        set(v) {
+            val clean = v.trim().trimEnd('/')
+            sp.edit().putString("qwen_base_url", clean.ifBlank { "https://ap-southeast-1.maas.qwencloudapi.com/compatible-mode/v1" }).apply()
+        }
+
+    var qwenModel: String
+        get() = sp.getString("qwen_model", "qwen3.7-plus") ?: "qwen3.7-plus"
+        set(v) { sp.edit().putString("qwen_model", v.trim().ifBlank { "qwen3.7-plus" }).apply() }
+
     var aiProvider: String
         get() {
-            if (!sp.getBoolean("local_ai_default_migrated", false)) {
-                val previous = sp.getString("ai_provider", "nvidia") ?: "nvidia"
-                if (previous == "nvidia" || previous == "anthropic") {
-                    sp.edit().putString("online_provider", previous).apply()
-                }
-                sp.edit().putString("ai_provider", "local")
-                    .putBoolean("local_ai_default_migrated", true).apply()
+            // Preserve an existing explicit choice; new installs use Qwen online + local Qwen fallback.
+            if (!sp.getBoolean("qwen_hybrid_default_migrated", false)) {
+                val previous = sp.getString("ai_provider", null)
+                if (previous == "nvidia" || previous == "anthropic") sp.edit().putString("online_provider", previous).apply()
+                sp.edit().putString("ai_provider", if (previous == null) "hybrid" else previous)
+                    .putBoolean("qwen_hybrid_default_migrated", true).apply()
             }
-            return when (sp.getString("ai_provider", "local")) {
+            return when (sp.getString("ai_provider", "hybrid")) {
+                "local" -> "local"
                 "nvidia" -> "nvidia"
                 "anthropic" -> "anthropic"
-                else -> "local"
+                "qwen" -> "qwen"
+                else -> "hybrid"
             }
         }
         set(v) {
             val provider = when (v.trim().lowercase()) {
+                "local" -> "local"
                 "nvidia" -> "nvidia"
                 "anthropic" -> "anthropic"
-                else -> "local"
+                "qwen" -> "qwen"
+                else -> "hybrid"
             }
             sp.edit().putString("ai_provider", provider).apply()
-            if (provider != "local") sp.edit().putString("online_provider", provider).apply()
+            if (provider != "local" && provider != "hybrid") sp.edit().putString("online_provider", provider).apply()
         }
 
     var onlineProvider: String
-        get() = if (sp.getString("online_provider", "nvidia") == "anthropic") "anthropic" else "nvidia"
-        set(v) { sp.edit().putString("online_provider", if (v == "anthropic") "anthropic" else "nvidia").apply() }
+        get() = when (sp.getString("online_provider", "qwen")) {
+            "anthropic" -> "anthropic"
+            "nvidia" -> "nvidia"
+            else -> "qwen"
+        }
+        set(v) { sp.edit().putString("online_provider", if (v == "anthropic" || v == "nvidia") v else "qwen").apply() }
 
     var nvidiaModel: String
         get() = sp.getString("nvidia_model", "meta/llama-3.3-70b-instruct") ?: "meta/llama-3.3-70b-instruct"
