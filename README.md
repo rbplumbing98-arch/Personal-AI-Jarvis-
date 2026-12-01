@@ -4,12 +4,14 @@ Android voice assistant with Quantum Core, persistent Memory Centre, local Qwen 
 
 ## Hybrid Qwen brain
 
-- **Default mode: Hybrid.** JARVIS tries QwenCloud first, then configured NVIDIA/Anthropic backups, then the on-device Qwen GGUF model.
+The offline model is Qwen2.5 3B Instruct in Q4_K_M quantization (approximately 1.93 GB). Allow at least 3 GB of free storage for the download and app overhead; runtime memory needs depend on the phone and context size.
+
+- **Default mode: Hybrid.** JARVIS tries QwenCloud first, then configured NVIDIA/Anthropic backups, then the on-device Qwen2.5 3B GGUF model.
 - **Offline mode.** Select `local` in Settings or disconnect the network. Local commands, saved memories, and the downloaded GGUF model continue to work without an API key.
 - **Online Qwen.** Add a QwenCloud / Alibaba Model Studio API key in Settings. The key is encrypted with Android Keystore AES-GCM and is never stored in the repository.
 - **Regional endpoint.** Singapore is prefilled: `https://ap-southeast-1.maas.qwencloudapi.com/compatible-mode/v1`. API keys are region-specific; use the matching regional endpoint for your key.
 - **Default online model:** `qwen3.7-plus`. Change it in Settings if your account exposes another model.
-- **Offline model:** The existing model manager downloads Qwen2.5 0.5B Instruct Q4_K_M GGUF (about 491 MB) to private app storage. It is not bundled in the APK.
+- **Offline model:** The existing model manager downloads Qwen2.5 3B Instruct Q4_K_M GGUF (about 1.93 GB) to private app storage. It is not bundled in the APK.
 - **Memory and conversation:** Existing Memory Centre entries and recent conversation history are passed as context to both brains. Existing stored memories are preserved.
 - **Friday voice:** Qwen generates text only. It does not replace or modify ElevenLabs or Android offline speech settings.
 
