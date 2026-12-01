@@ -125,7 +125,11 @@ class Store(context: Context) {
             if (!sp.getBoolean("qwen_hybrid_default_migrated", false)) {
                 val previous = sp.getString("ai_provider", null)
                 if (previous == "nvidia" || previous == "anthropic") sp.edit().putString("online_provider", previous).apply()
-                sp.edit().putString("ai_provider", if (previous == null) "hybrid" else previous)
+                // Older app versions auto-selected local mode by default. Move that legacy default
+                // to the newly requested hybrid mode while keeping explicit cloud selections.
+                val wasLegacyLocalDefault = previous == "local" && sp.getBoolean("local_ai_default_migrated", false)
+                val migrated = if (previous == null || wasLegacyLocalDefault) "hybrid" else previous
+                sp.edit().putString("ai_provider", migrated)
                     .putBoolean("qwen_hybrid_default_migrated", true).apply()
             }
             return when (sp.getString("ai_provider", "hybrid")) {
