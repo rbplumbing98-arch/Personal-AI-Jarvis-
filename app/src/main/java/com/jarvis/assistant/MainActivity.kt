@@ -333,7 +333,7 @@ class MainActivity : Activity() {
         val model = if (LocalAi.hasModel(this)) "Installed" else "Not installed"
         val provider = store.aiProvider.uppercase(Locale.ROOT)
         val voiceEngine = if (store.elevenKey.isBlank()) "Android fallback" else "ElevenLabs configured"
-        val details = "AI mode: $provider\nOffline GGUF: $model\nNetwork: ${if (network) "Connected" else "Offline"}\nVoice: $voiceEngine\nMemory entries: ${store.memories().size}\nRecent chat turns: ${store.conversation().size}"
+        val details = "AI mode: $provider\nQwen online: ${if (store.qwenApiKey.isNotBlank()) "Configured (${store.qwenModel})" else "Not configured"}\nOffline Qwen GGUF: $model\nNetwork: ${if (network) "Connected" else "Offline"}\nVoice: $voiceEngine\nMemory entries: ${store.memories().size}\nRecent chat turns: ${store.conversation().size}"
         AlertDialog.Builder(this).setTitle("SYSTEM DIAGNOSTICS").setMessage(details)
             .setPositiveButton("CLOSE", null).setNeutralButton("SETTINGS") { _, _ -> openSettings() }.show()
     }
@@ -616,9 +616,9 @@ class MainActivity : Activity() {
     private fun openModelManager() {
         val ready = LocalAi.hasModel(this)
         val message = if (ready) {
-            "OFFLINE BRAIN READY\nQwen 0.5B GGUF is installed on this phone. JARVIS can answer without internet or API keys.\n\nYou can also import another compatible .gguf model."
+            "OFFLINE BRAIN READY\nQwen2.5 3B Q4_K_M GGUF is installed on this phone. JARVIS can answer without internet or API keys.\n\nYou can also import another compatible .gguf model."
         } else {
-            "OFFLINE BRAIN NOT INSTALLED\nDownload the recommended Qwen 0.5B GGUF model (${LocalAi.MODEL_SIZE_LABEL}) over Wi-Fi, or import a GGUF file you already have.\n\nThe model is stored privately on this phone and is not included in app updates."
+            "OFFLINE BRAIN NOT INSTALLED\nDownload the recommended Qwen2.5 3B Q4_K_M GGUF model (${LocalAi.MODEL_SIZE_LABEL}) over Wi-Fi, or import a GGUF file you already have.\n\nThe model is stored privately on this phone and is not included in app updates."
         }
         AlertDialog.Builder(this)
             .setTitle("J.A.R.V.I.S. • LOCAL AI MODELS")
@@ -680,9 +680,12 @@ class MainActivity : Activity() {
         }
         val name = field("Your name", store.name)
         val area = field("Location area", store.area)
-        val provider = field("AI mode: local (default), nvidia or anthropic", store.aiProvider)
-        val key = field("Anthropic API key (only needed if using Anthropic)", store.apiKey, true)
-        val nvidiaKey = field("NVIDIA NIM API key", store.nvidiaApiKey, true)
+        val provider = field("AI mode: hybrid (Qwen online + offline), local, qwen, nvidia or anthropic", store.aiProvider)
+        val qwenKey = field("QwenCloud API key (encrypted on this device)", store.qwenApiKey, true)
+        val qwenModel = field("Qwen model ID", store.qwenModel)
+        val qwenBaseUrl = field("Qwen API base URL (must match key region)", store.qwenBaseUrl)
+        val key = field("Anthropic API key (optional backup)", store.apiKey, true)
+        val nvidiaKey = field("NVIDIA NIM API key (optional backup)", store.nvidiaApiKey, true)
         val nvidiaModel = field("NVIDIA model ID", store.nvidiaModel)
         val anthropicModel = field("Anthropic model ID", store.anthropicModel)
         val elKey = field("ElevenLabs API key (Jarvis voice)", store.elevenKey, true)
@@ -799,6 +802,9 @@ class MainActivity : Activity() {
                 store.name = name.text.toString().trim()
                 store.area = area.text.toString().trim()
                 store.apiKey = key.text.toString().trim()
+                store.qwenApiKey = qwenKey.text.toString().trim()
+                store.qwenModel = qwenModel.text.toString().trim()
+                store.qwenBaseUrl = qwenBaseUrl.text.toString().trim()
                 store.aiProvider = provider.text.toString().trim().lowercase(Locale.ROOT)
                 store.nvidiaApiKey = nvidiaKey.text.toString().trim()
                 store.nvidiaModel = nvidiaModel.text.toString().trim()
