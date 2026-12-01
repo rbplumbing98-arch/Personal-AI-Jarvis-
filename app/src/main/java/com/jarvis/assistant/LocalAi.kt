@@ -12,9 +12,9 @@ import java.io.File
 
 /** Private on-device GGUF model storage and llama.cpp inference. */
 object LocalAi {
-    const val MODEL_FILE_NAME = "qwen2.5-0.5b-instruct-q4_k_m.gguf"
-    const val MODEL_SIZE_LABEL = "approximately 491 MB"
-    private const val MODEL_URL = "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_k_m.gguf?download=true"
+    const val MODEL_FILE_NAME = "qwen2.5-3b-instruct-q4_k_m.gguf"
+    const val MODEL_SIZE_LABEL = "approximately 1.93 GB"
+    private const val MODEL_URL = "https://huggingface.co/Qwen/Qwen2.5-3B-Instruct-GGUF/resolve/main/qwen2.5-3b-instruct-q4_k_m.gguf?download=true"
     private val mutex = Mutex()
     private var loadedModel: LlamaModel? = null
 
@@ -26,7 +26,7 @@ object LocalAi {
 
     fun hasModel(context: Context): Boolean {
         val file = modelFile(context)
-        if (!file.isFile || file.length() < 100_000_000L) return false
+        if (!file.isFile || file.length() < 1_500_000_000L) return false
         return try {
             val magic = ByteArray(4)
             file.inputStream().use { it.read(magic) == 4 && String(magic, Charsets.US_ASCII) == "GGUF" }
@@ -36,7 +36,7 @@ object LocalAi {
     fun startDownload(context: Context): Long {
         val request = DownloadManager.Request(Uri.parse(MODEL_URL))
             .setTitle("J.A.R.V.I.S. offline brain")
-            .setDescription("Downloading Qwen 0.5B GGUF model ($MODEL_SIZE_LABEL)")
+            .setDescription("Downloading Qwen2.5 3B Q4_K_M GGUF model ($MODEL_SIZE_LABEL)")
             .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
             .setAllowedOverMetered(true)
             .setAllowedOverRoaming(false)
@@ -55,7 +55,7 @@ object LocalAi {
                 val magic = ByteArray(4)
                 it.read(magic) == 4 && String(magic, Charsets.US_ASCII) == "GGUF"
             }
-            if (!valid || partial.length() < 100_000_000L) {
+            if (!valid || partial.length() < 1_500_000_000L) {
                 throw IllegalArgumentException("This is not a complete GGUF language model.")
             }
             if (target.exists()) target.delete()
