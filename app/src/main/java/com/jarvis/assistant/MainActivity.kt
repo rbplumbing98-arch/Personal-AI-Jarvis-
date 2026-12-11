@@ -93,7 +93,7 @@ class MainActivity : Activity() {
         brand.addView(TextView(this).apply { text = "J.A.R.V.I.S."; setTextColor(light); textSize = 21f; letterSpacing = 0.16f; typeface = android.graphics.Typeface.create("sans-serif-light", android.graphics.Typeface.NORMAL) })
         brand.addView(TextView(this).apply { text = "AURELIA  •  PERSONAL AI"; setTextColor(gold); textSize = 8f; letterSpacing = 0.18f })
         top.addView(brand, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        status = TextView(this).apply { text = "● ONLINE"; setTextColor(gold); textSize = 10f; gravity = Gravity.CENTER_VERTICAL }
+        status = TextView(this).apply { text = "● READY"; setTextColor(gold); textSize = 10f; gravity = Gravity.CENTER_VERTICAL }
         top.addView(status)
         top.addView(Button(this).apply {
             text = "☰"; textSize = 21f; setTextColor(light); setBackgroundColor(Color.TRANSPARENT)
@@ -198,7 +198,7 @@ class MainActivity : Activity() {
         content.addView(row)
         content.addView(Button(this).apply {
             text = "■  STOP AUDIO"; textSize = 9f; setTextColor(muted); setBackgroundColor(Color.TRANSPARENT)
-            setOnClickListener { Speaker.stop(); hud.mode = 0; status.text = "● ONLINE" }
+            setOnClickListener { Speaker.stop(); hud.mode = 0; status.text = "● READY" }
         }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, px(38)))
 
         // Slim navigation rail and scrollable mobile dashboard.
@@ -226,12 +226,12 @@ class MainActivity : Activity() {
         setContentView(shell)
 
         Speaker.onState = { on ->
-            runOnUiThread { hud.mode = if (on) 2 else 0; status.text = if (on) "● SPEAKING" else "● ONLINE" }
+            runOnUiThread { hud.mode = if (on) 2 else 0; status.text = if (on) "● SPEAKING" else "● READY" }
         }
         voice = VoiceInput(
             this,
             { t -> runOnUiThread { ask(t) } },
-            { on -> runOnUiThread { hud.mode = if (on) 1 else 0; status.text = if (on) "● LISTENING" else "● ONLINE" } },
+            { on -> runOnUiThread { hud.mode = if (on) 1 else 0; status.text = if (on) "● LISTENING" else "● READY" } },
             { msg -> runOnUiThread { show(msg) } }
         )
 
