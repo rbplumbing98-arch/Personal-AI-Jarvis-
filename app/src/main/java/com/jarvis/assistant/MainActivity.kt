@@ -329,15 +329,36 @@ class MainActivity : Activity() {
         dialog.show()
     }
     private fun showDiagnostics() {
-        val network = (getSystemService(CONNECTIVITY_SERVICE) as android.net.ConnectivityManager).activeNetwork != null
-        val model = if (LocalAi.hasModel(this)) "Installed" else "Not installed"
-        val provider = store.aiProvider.uppercase(Locale.ROOT)
-        val voiceEngine = if (store.elevenKey.isBlank()) "Android fallback" else "ElevenLabs configured"
-        val details = "AI mode: $provider\nQwen online: ${if (store.qwenApiKey.isNotBlank()) "Configured (${store.qwenModel})" else "Not configured"}\nOffline Qwen GGUF: $model\nNetwork: ${if (network) "Connected" else "Offline"}\nVoice: $voiceEngine\nMemory entries: ${store.memories().size}\nRecent chat turns: ${store.conversation().size}"
-        AlertDialog.Builder(this).setTitle("SYSTEM DIAGNOSTICS").setMessage(details)
-            .setPositiveButton("CLOSE", null).setNeutralButton("SETTINGS") { _, _ -> openSettings() }.show()
+        val manager = getSystemService(CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+        val active = manager.activeNetwork
+        val capabilities = active?.let { manager.getNetworkCapabilities(it) }
+        val networkValidated = capabilities?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) == true &&
+            capabilities.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+        val localModel = LocalAi.hasModel(this)
+        val onlineAi = store.qwenApiKey.isNotBlank() || store.nvidiaApiKey.isNotBlank() || store.apiKey.isNotBlank()
+        val notificationListeners = android.provider.Settings.Secure.getString(contentResolver, "enabled_notification_listeners").orEmpty()
+        val notificationAccess = notificationListeners.contains(packageName)
+        val checks = SystemDiagnostics.evaluate(SystemDiagnostics.Inputs(
+            networkValidated = networkValidated,
+            onlineAiConfigured = onlineAi,
+            localModelValid = localModel,
+            onlineVoiceConfigured = store.elevenKey.isNotBlank() && store.voiceId.isNotBlank(),
+            offlineVoiceReady = Speaker.isOfflineVoiceReady(),
+            microphonePermission = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED,
+            notificationAccess = notificationAccess
+        ))
+        val overall = SystemDiagnostics.overall(checks)
+        val report = checks.joinToString("\n") { "${it.state}  •  ${it.name}: ${it.detail}" } +
+            "\n\nAI mode: ${store.aiProvider.uppercase(Locale.ROOT)}" +
+            "\nQwen model: ${store.qwenModel}" +
+            "\nOffline GGUF: ${if (localModel) "Valid file signature and size" else "Not installed / invalid"}" +
+            "\nSaved memories: ${store.memories().size}" +
+            "\nRecent chat turns: ${store.conversation().size}"
+        AlertDialog.Builder(this).setTitle("SYSTEM SELF-TEST • ${overall.name}")
+            .setMessage(report)
+            .setPositiveButton("CLOSE", null)
+            .setNeutralButton("SETTINGS") { _, _ -> openSettings() }.show()
     }
-
     private fun checkForUpdates() {
         status.text = "● CHECKING"
         Thread {
