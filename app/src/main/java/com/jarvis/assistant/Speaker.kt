@@ -103,6 +103,10 @@ object Speaker {
         }
     }
 
+    fun isEngineReady(): Boolean = ready
+
+    fun isOfflineVoiceReady(): Boolean = ready && offlineVoiceAvailable
+
     fun say(text: String, flush: Boolean = true) = enqueue(text, Engine.AUTO, flush)
 
     fun testOnlineVoice() = enqueue(
