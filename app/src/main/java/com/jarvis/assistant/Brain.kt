@@ -151,11 +151,7 @@ class Brain(context: Context, private val store: Store) {
 
         val selected = store.aiProvider
         val localReady = LocalAi.hasModel(ctx)
-        val cloudProvider = when (selected) {
-            "local" -> store.onlineProvider
-            "hybrid" -> "qwen"
-            else -> selected
-        }
+        val cloudProvider = ProviderRouting.primary(selected, store.onlineProvider)
         fun hasKey(provider: String): Boolean = when (provider) {
             "qwen" -> store.qwenApiKey.isNotBlank()
             "nvidia" -> store.nvidiaApiKey.isNotBlank()
@@ -163,7 +159,7 @@ class Brain(context: Context, private val store: Store) {
             else -> false
         }
 
-        if (selected == "local" && localReady) {
+        if (ProviderRouting.shouldPreferLocal(selected, localReady)) {
             runLocal(q, key, reply)
             return
         }
@@ -183,7 +179,7 @@ class Brain(context: Context, private val store: Store) {
             var failure: String? = null
             var usedLocal = false
             var usedProvider = cloudProvider
-            val providerOrder = listOf(cloudProvider, "qwen", "nvidia", "anthropic").distinct()
+            val providerOrder = ProviderRouting.candidates(selected, store.onlineProvider)
             for (provider in providerOrder) {
                 if (answer != null) break
                 if (!hasKey(provider)) continue
