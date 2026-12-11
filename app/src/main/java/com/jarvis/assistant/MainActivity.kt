@@ -93,7 +93,7 @@ class MainActivity : Activity() {
         brand.addView(TextView(this).apply { text = "J.A.R.V.I.S."; setTextColor(light); textSize = 21f; letterSpacing = 0.16f; typeface = android.graphics.Typeface.create("sans-serif-light", android.graphics.Typeface.NORMAL) })
         brand.addView(TextView(this).apply { text = "AURELIA  •  PERSONAL AI"; setTextColor(gold); textSize = 8f; letterSpacing = 0.18f })
         top.addView(brand, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        status = TextView(this).apply { text = "● ONLINE"; setTextColor(gold); textSize = 10f; gravity = Gravity.CENTER_VERTICAL }
+        status = TextView(this).apply { text = "● READY"; setTextColor(gold); textSize = 10f; gravity = Gravity.CENTER_VERTICAL }
         top.addView(status)
         top.addView(Button(this).apply {
             text = "☰"; textSize = 21f; setTextColor(light); setBackgroundColor(Color.TRANSPARENT)
@@ -198,7 +198,7 @@ class MainActivity : Activity() {
         content.addView(row)
         content.addView(Button(this).apply {
             text = "■  STOP AUDIO"; textSize = 9f; setTextColor(muted); setBackgroundColor(Color.TRANSPARENT)
-            setOnClickListener { Speaker.stop(); hud.mode = 0; status.text = "● ONLINE" }
+            setOnClickListener { Speaker.stop(); hud.mode = 0; status.text = "● READY" }
         }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, px(38)))
 
         // Slim navigation rail and scrollable mobile dashboard.
@@ -226,12 +226,12 @@ class MainActivity : Activity() {
         setContentView(shell)
 
         Speaker.onState = { on ->
-            runOnUiThread { hud.mode = if (on) 2 else 0; status.text = if (on) "● SPEAKING" else "● ONLINE" }
+            runOnUiThread { hud.mode = if (on) 2 else 0; status.text = if (on) "● SPEAKING" else "● READY" }
         }
         voice = VoiceInput(
             this,
             { t -> runOnUiThread { ask(t) } },
-            { on -> runOnUiThread { hud.mode = if (on) 1 else 0; status.text = if (on) "● LISTENING" else "● ONLINE" } },
+            { on -> runOnUiThread { hud.mode = if (on) 1 else 0; status.text = if (on) "● LISTENING" else "● READY" } },
             { msg -> runOnUiThread { show(msg) } }
         )
 
@@ -329,15 +329,36 @@ class MainActivity : Activity() {
         dialog.show()
     }
     private fun showDiagnostics() {
-        val network = (getSystemService(CONNECTIVITY_SERVICE) as android.net.ConnectivityManager).activeNetwork != null
-        val model = if (LocalAi.hasModel(this)) "Installed" else "Not installed"
-        val provider = store.aiProvider.uppercase(Locale.ROOT)
-        val voiceEngine = if (store.elevenKey.isBlank()) "Android fallback" else "ElevenLabs configured"
-        val details = "AI mode: $provider\nOffline GGUF: $model\nNetwork: ${if (network) "Connected" else "Offline"}\nVoice: $voiceEngine\nMemory entries: ${store.memories().size}\nRecent chat turns: ${store.conversation().size}"
-        AlertDialog.Builder(this).setTitle("SYSTEM DIAGNOSTICS").setMessage(details)
-            .setPositiveButton("CLOSE", null).setNeutralButton("SETTINGS") { _, _ -> openSettings() }.show()
+        val manager = getSystemService(CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+        val active = manager.activeNetwork
+        val capabilities = active?.let { manager.getNetworkCapabilities(it) }
+        val networkValidated = capabilities?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) == true &&
+            capabilities.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+        val localModel = LocalAi.hasModel(this)
+        val onlineAi = store.qwenApiKey.isNotBlank() || store.nvidiaApiKey.isNotBlank() || store.apiKey.isNotBlank()
+        val notificationListeners = android.provider.Settings.Secure.getString(contentResolver, "enabled_notification_listeners").orEmpty()
+        val notificationAccess = notificationListeners.contains(packageName)
+        val checks = SystemDiagnostics.evaluate(SystemDiagnostics.Inputs(
+            networkValidated = networkValidated,
+            onlineAiConfigured = onlineAi,
+            localModelValid = localModel,
+            onlineVoiceConfigured = store.elevenKey.isNotBlank() && store.voiceId.isNotBlank(),
+            offlineVoiceReady = Speaker.isOfflineVoiceReady(),
+            microphonePermission = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED,
+            notificationAccess = notificationAccess
+        ))
+        val overall = SystemDiagnostics.overall(checks)
+        val report = checks.joinToString("\n") { "${it.state}  •  ${it.name}: ${it.detail}" } +
+            "\n\nAI mode: ${store.aiProvider.uppercase(Locale.ROOT)}" +
+            "\nQwen model: ${store.qwenModel}" +
+            "\nOffline GGUF: ${if (localModel) "Valid file signature and size" else "Not installed / invalid"}" +
+            "\nSaved memories: ${store.memories().size}" +
+            "\nRecent chat turns: ${store.conversation().size}"
+        AlertDialog.Builder(this).setTitle("SYSTEM SELF-TEST • ${overall.name}")
+            .setMessage(report)
+            .setPositiveButton("CLOSE", null)
+            .setNeutralButton("SETTINGS") { _, _ -> openSettings() }.show()
     }
-
     private fun checkForUpdates() {
         status.text = "● CHECKING"
         Thread {
@@ -375,7 +396,7 @@ class MainActivity : Activity() {
                 }
                 val downloadUrl = apkUrl
                 runOnUiThread {
-                    status.text = "● ONLINE"
+                    status.text = "● READY"
                     if (latestCode > installedCode && !downloadUrl.isNullOrBlank()) {
                         AlertDialog.Builder(this)
                             .setTitle("J.A.R.V.I.S. update available")
@@ -396,7 +417,7 @@ class MainActivity : Activity() {
                 }
             } catch (e: Exception) {
                 runOnUiThread {
-                    status.text = "● ONLINE"
+                    status.text = "● READY"
                     AlertDialog.Builder(this).setTitle("Update check unavailable")
                         .setMessage(e.message ?: "Please try again later.")
                         .setPositiveButton("OK", null).show()
@@ -466,7 +487,7 @@ class MainActivity : Activity() {
                 val updateVersion = if (Build.VERSION.SDK_INT >= 28) archive.longVersionCode else archive.versionCode.toLong()
                 if (updateVersion <= currentVersion) throw IllegalStateException("The downloaded APK is not newer than the installed version.")
                 runOnUiThread {
-                    status.text = "● ONLINE"
+                    status.text = "● READY"
                     eventFeed?.text = "UPDATE VERIFIED\nSIGNATURE MATCHED • BUILD $updateVersion"
                     AlertDialog.Builder(this)
                         .setTitle("Update verified")
@@ -477,7 +498,7 @@ class MainActivity : Activity() {
                 }
             } catch (e: Exception) {
                 runOnUiThread {
-                    status.text = "● ONLINE"
+                    status.text = "● READY"
                     eventFeed?.text = "UPDATE CHECK\nINSTALLATION SAFETY CHECK"
                     AlertDialog.Builder(this).setTitle("Update not installed")
                         .setMessage(e.message ?: "The update could not be verified. Your current app remains unchanged.")
@@ -616,9 +637,9 @@ class MainActivity : Activity() {
     private fun openModelManager() {
         val ready = LocalAi.hasModel(this)
         val message = if (ready) {
-            "OFFLINE BRAIN READY\nQwen 0.5B GGUF is installed on this phone. JARVIS can answer without internet or API keys.\n\nYou can also import another compatible .gguf model."
+            "OFFLINE BRAIN READY\nQwen2.5 3B Q4_K_M GGUF is installed on this phone. JARVIS can answer without internet or API keys.\n\nYou can also import another compatible .gguf model."
         } else {
-            "OFFLINE BRAIN NOT INSTALLED\nDownload the recommended Qwen 0.5B GGUF model (${LocalAi.MODEL_SIZE_LABEL}) over Wi-Fi, or import a GGUF file you already have.\n\nThe model is stored privately on this phone and is not included in app updates."
+            "OFFLINE BRAIN NOT INSTALLED\nDownload the recommended Qwen2.5 3B Q4_K_M GGUF model (${LocalAi.MODEL_SIZE_LABEL}) over Wi-Fi, or import a GGUF file you already have.\n\nThe model is stored privately on this phone and is not included in app updates."
         }
         AlertDialog.Builder(this)
             .setTitle("J.A.R.V.I.S. • LOCAL AI MODELS")
@@ -680,9 +701,12 @@ class MainActivity : Activity() {
         }
         val name = field("Your name", store.name)
         val area = field("Location area", store.area)
-        val provider = field("AI mode: local (default), nvidia or anthropic", store.aiProvider)
-        val key = field("Anthropic API key (only needed if using Anthropic)", store.apiKey, true)
-        val nvidiaKey = field("NVIDIA NIM API key", store.nvidiaApiKey, true)
+        val provider = field("AI mode: hybrid (Qwen online + offline), local, qwen, nvidia or anthropic", store.aiProvider)
+        val qwenKey = field("QwenCloud API key (encrypted on this device)", store.qwenApiKey, true)
+        val qwenModel = field("Qwen model ID", store.qwenModel)
+        val qwenBaseUrl = field("Qwen API base URL (must match key region)", store.qwenBaseUrl)
+        val key = field("Anthropic API key (optional backup)", store.apiKey, true)
+        val nvidiaKey = field("NVIDIA NIM API key (optional backup)", store.nvidiaApiKey, true)
         val nvidiaModel = field("NVIDIA model ID", store.nvidiaModel)
         val anthropicModel = field("Anthropic model ID", store.anthropicModel)
         val elKey = field("ElevenLabs API key (Jarvis voice)", store.elevenKey, true)
@@ -799,6 +823,9 @@ class MainActivity : Activity() {
                 store.name = name.text.toString().trim()
                 store.area = area.text.toString().trim()
                 store.apiKey = key.text.toString().trim()
+                store.qwenApiKey = qwenKey.text.toString().trim()
+                store.qwenModel = qwenModel.text.toString().trim()
+                store.qwenBaseUrl = qwenBaseUrl.text.toString().trim()
                 store.aiProvider = provider.text.toString().trim().lowercase(Locale.ROOT)
                 store.nvidiaApiKey = nvidiaKey.text.toString().trim()
                 store.nvidiaModel = nvidiaModel.text.toString().trim()
