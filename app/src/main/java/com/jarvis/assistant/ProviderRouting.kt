@@ -1,0 +1,17 @@
+package com.jarvis.assistant
+
+/** Provider ordering shared by the hybrid brain and its unit tests. */
+internal object ProviderRouting {
+    fun primary(selectedMode: String, configuredOnlineProvider: String): String = when (selectedMode) {
+        "hybrid" -> "qwen"
+        "local" -> configuredOnlineProvider
+        "qwen", "nvidia", "anthropic" -> selectedMode
+        else -> "qwen"
+    }
+
+    fun candidates(selectedMode: String, configuredOnlineProvider: String): List<String> =
+        listOf(primary(selectedMode, configuredOnlineProvider), "qwen", "nvidia", "anthropic").distinct()
+
+    fun shouldPreferLocal(selectedMode: String, localModelReady: Boolean): Boolean =
+        selectedMode == "local" && localModelReady
+}
