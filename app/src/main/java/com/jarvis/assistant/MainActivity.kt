@@ -396,7 +396,7 @@ class MainActivity : Activity() {
                 }
                 val downloadUrl = apkUrl
                 runOnUiThread {
-                    status.text = "● ONLINE"
+                    status.text = "● READY"
                     if (latestCode > installedCode && !downloadUrl.isNullOrBlank()) {
                         AlertDialog.Builder(this)
                             .setTitle("J.A.R.V.I.S. update available")
@@ -417,7 +417,7 @@ class MainActivity : Activity() {
                 }
             } catch (e: Exception) {
                 runOnUiThread {
-                    status.text = "● ONLINE"
+                    status.text = "● READY"
                     AlertDialog.Builder(this).setTitle("Update check unavailable")
                         .setMessage(e.message ?: "Please try again later.")
                         .setPositiveButton("OK", null).show()
@@ -487,7 +487,7 @@ class MainActivity : Activity() {
                 val updateVersion = if (Build.VERSION.SDK_INT >= 28) archive.longVersionCode else archive.versionCode.toLong()
                 if (updateVersion <= currentVersion) throw IllegalStateException("The downloaded APK is not newer than the installed version.")
                 runOnUiThread {
-                    status.text = "● ONLINE"
+                    status.text = "● READY"
                     eventFeed?.text = "UPDATE VERIFIED\nSIGNATURE MATCHED • BUILD $updateVersion"
                     AlertDialog.Builder(this)
                         .setTitle("Update verified")
@@ -498,7 +498,7 @@ class MainActivity : Activity() {
                 }
             } catch (e: Exception) {
                 runOnUiThread {
-                    status.text = "● ONLINE"
+                    status.text = "● READY"
                     eventFeed?.text = "UPDATE CHECK\nINSTALLATION SAFETY CHECK"
                     AlertDialog.Builder(this).setTitle("Update not installed")
                         .setMessage(e.message ?: "The update could not be verified. Your current app remains unchanged.")
