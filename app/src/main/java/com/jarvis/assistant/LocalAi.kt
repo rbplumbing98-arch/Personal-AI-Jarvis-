@@ -18,6 +18,28 @@ object LocalAi {
     private val mutex = Mutex()
     private var loadedModel: LlamaModel? = null
 
+    private const val PREFS = "jarvis_local_model"
+    private const val KEY_DOWNLOAD_ID = "download_id"
+
+    private fun clearDownloadId(context: Context) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(KEY_DOWNLOAD_ID).apply()
+    }
+
+    fun isLoaded(): Boolean = loadedModel != null
+
+    /** True while a model download we started is still running or failed, so a half-written file is never trusted. */
+    private fun downloadIncomplete(context: Context): Boolean {
+        val id = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong(KEY_DOWNLOAD_ID, -1L)
+        if (id < 0) return false
+        val dm = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+        return try {
+            dm.query(DownloadManager.Query().setFilterById(id)).use { c ->
+                if (!c.moveToFirst()) false
+                else c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS)) != DownloadManager.STATUS_SUCCESSFUL
+            }
+        } catch (_: Exception) { false }
+    }
+
     fun modelFile(context: Context): File {
         val dir = context.getExternalFilesDir("models") ?: File(context.filesDir, "models")
         if (!dir.exists()) dir.mkdirs()
@@ -27,6 +49,7 @@ object LocalAi {
     fun hasModel(context: Context): Boolean {
         val file = modelFile(context)
         if (!file.isFile || file.length() < 1_500_000_000L) return false
+        if (downloadIncomplete(context)) return false
         return try {
             val magic = ByteArray(4)
             file.inputStream().use { it.read(magic) == 4 && String(magic, Charsets.US_ASCII) == "GGUF" }
@@ -41,7 +64,9 @@ object LocalAi {
             .setAllowedOverMetered(true)
             .setAllowedOverRoaming(false)
             .setDestinationInExternalFilesDir(context, "models", MODEL_FILE_NAME)
-        return (context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).enqueue(request)
+        val id = (context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).enqueue(request)
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putLong(KEY_DOWNLOAD_ID, id).apply()
+        return id
     }
 
     fun importModel(context: Context, source: Uri) {
@@ -60,6 +85,7 @@ object LocalAi {
             }
             if (target.exists()) target.delete()
             if (!partial.renameTo(target)) throw IllegalStateException("Could not save the model.")
+            clearDownloadId(context)
         } catch (e: Exception) {
             partial.delete()
             throw e
@@ -85,5 +111,6 @@ object LocalAi {
         loadedModel?.let { Llama.releaseModel(it) }
         loadedModel = null
         modelFile(context).delete()
+        clearDownloadId(context)
     }
 }

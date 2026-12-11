@@ -66,6 +66,7 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         store = Store(this)
         brain = Brain(this, store)
+        brain.onStage = { text -> if (::status.isInitialized) status.text = text }
         Speaker.onInitFailed = {
             runOnUiThread {
                 if (::caption.isInitialized) caption.text =
