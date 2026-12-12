@@ -13,11 +13,11 @@ import android.speech.SpeechRecognizer
  */
 class FridayRecognitionService : RecognitionService() {
     override fun onStartListening(recognizerIntent: Intent, listener: Callback) {
-        listener.error(SpeechRecognizer.ERROR_NOT_AVAILABLE)
+        listener.error(SpeechRecognizer.ERROR_CLIENT)
     }
 
     override fun onStopListening(listener: Callback) {
-        listener.error(SpeechRecognizer.ERROR_NOT_AVAILABLE)
+        listener.error(SpeechRecognizer.ERROR_CLIENT)
     }
 
     override fun onCancel(listener: Callback) {
