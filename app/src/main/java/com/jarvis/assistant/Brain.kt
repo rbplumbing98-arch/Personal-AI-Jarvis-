@@ -303,8 +303,8 @@ class Brain(context: Context, private val store: Store) {
         val c = URL("https://api.anthropic.com/v1/messages").openConnection() as HttpURLConnection
         try {
             c.requestMethod = "POST"
-            c.connectTimeout = 10000
-            c.readTimeout = 30000
+            c.connectTimeout = 7000
+            c.readTimeout = 20000
             c.doOutput = true
             c.setRequestProperty("content-type", "application/json")
             c.setRequestProperty("x-api-key", store.apiKey)
@@ -355,7 +355,7 @@ class Brain(context: Context, private val store: Store) {
             .put("messages", JSONArray().put(JSONObject().put("role", "system").put("content", system)).put(JSONObject().put("role", "user").put("content", q)))
         val c = URL("https://integrate.api.nvidia.com/v1/chat/completions").openConnection() as HttpURLConnection
         try {
-            c.requestMethod = "POST"; c.connectTimeout = 10000; c.readTimeout = 45000; c.doOutput = true
+            c.requestMethod = "POST"; c.connectTimeout = 7000; c.readTimeout = 22000; c.doOutput = true
             c.setRequestProperty("content-type", "application/json")
             c.setRequestProperty("Authorization", "Bearer ${store.nvidiaApiKey}")
             c.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
@@ -394,14 +394,14 @@ class Brain(context: Context, private val store: Store) {
         }
         messages.put(JSONObject().put("role", "user").put("content", q))
         val body = JSONObject().put("model", store.qwenModel).put("temperature", 0.6)
-            .put("max_tokens", 600).put("stream", false).put("messages", messages)
+            .put("max_tokens", 360).put("stream", false).put("messages", messages)
         val base = store.qwenBaseUrl.trim().trimEnd('/')
         val endpoint = if (base.endsWith("/v1")) "$base/chat/completions" else "$base/v1/chat/completions"
         val c = URL(endpoint).openConnection() as HttpURLConnection
         try {
             c.requestMethod = "POST"
-            c.connectTimeout = 12000
-            c.readTimeout = 45000
+            c.connectTimeout = 7000
+            c.readTimeout = 22000
             c.doOutput = true
             c.setRequestProperty("Content-Type", "application/json")
             c.setRequestProperty("Authorization", "Bearer " + store.qwenApiKey)
