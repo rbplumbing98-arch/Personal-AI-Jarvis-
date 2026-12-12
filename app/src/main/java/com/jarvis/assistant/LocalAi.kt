@@ -98,12 +98,14 @@ object LocalAi {
         val model = loadedModel ?: Llama.loadModel(
             modelPath = file.absolutePath,
             config = LlamaConfig(
-                contextSize = 2048,
+                // A smaller context reduces KV-cache memory on Android while retaining enough
+                // room for the compact JARVIS system prompt and a normal user question.
+                contextSize = 1536,
                 threads = minOf(4, Runtime.getRuntime().availableProcessors().coerceAtLeast(2)),
                 gpuLayers = 0
             )
         ).also { loadedModel = it }
-        Llama.complete(model, prompt, systemPrompt = systemPrompt, maxTokens = 220)
+        Llama.complete(model, prompt, systemPrompt = systemPrompt, maxTokens = 144)
             .text.trim().ifBlank { "The offline model returned an empty answer." }
     }
 
