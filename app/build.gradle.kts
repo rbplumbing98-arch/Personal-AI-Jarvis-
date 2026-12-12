@@ -7,7 +7,7 @@ android {
     compileSdk = 35
     defaultConfig {
         applicationId = "com.jarvis.assistant"
-        manifestPlaceholders["appLabel"] = "J.A.R.V.I.S."
+        manifestPlaceholders["appLabel"] = "Friday"
         minSdk = 26
         targetSdk = 34
         versionCode = System.getenv("JARVIS_VERSION_CODE")?.toIntOrNull() ?: 4
@@ -24,7 +24,7 @@ android {
     buildTypes {
         getByName("debug") {
             applicationIdSuffix = ".test"
-            manifestPlaceholders["appLabel"] = "J.A.R.V.I.S. Test"
+            manifestPlaceholders["appLabel"] = "Friday Test"
         }
         getByName("release") {
             signingConfig = signingConfigs.getByName("release")
