@@ -157,8 +157,9 @@ object Speaker {
             val manager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
             val network = manager.activeNetwork ?: return false
             val capabilities = manager.getNetworkCapabilities(network) ?: return false
-            capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
-                capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+            // A connected network may not be marked VALIDATED immediately after Wi-Fi/mobile data
+            // is enabled. Let the HTTPS request verify reachability instead of prematurely choosing TTS.
+            capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
         } catch (_: Exception) { false }
     }
 
@@ -168,7 +169,10 @@ object Speaker {
         val request = queue.removeFirst()
         val store = Store(context)
         val selected = when (request.engine) {
-            Engine.AUTO -> if (store.elevenKey.isNotBlank() && store.voiceId.isNotBlank() && hasInternet(context))
+            // When credentials are saved, always try ElevenLabs first. Android's VALIDATED
+            // network flag can lag behind a newly connected Wi-Fi/mobile network; the short
+            // HTTPS timeout below is a better connectivity test and preserves offline fallback.
+            Engine.AUTO -> if (store.elevenKey.isNotBlank() && store.voiceId.isNotBlank())
                 Engine.ONLINE else Engine.OFFLINE
             else -> request.engine
         }
@@ -292,8 +296,10 @@ object Speaker {
             .openConnection() as HttpURLConnection
         try {
             connection.requestMethod = "POST"
-            connection.connectTimeout = 12000
-            connection.readTimeout = 30000
+            // Fail fast when offline or when the account/key is unavailable, then AUTO can
+            // switch to the installed on-device voice without leaving the user waiting.
+            connection.connectTimeout = 7000
+            connection.readTimeout = 16000
             connection.doOutput = true
             connection.setRequestProperty("xi-api-key", key)
             connection.setRequestProperty("Content-Type", "application/json")
