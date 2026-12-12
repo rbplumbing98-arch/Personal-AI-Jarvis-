@@ -1,4 +1,4 @@
-package com.Friday.assistant
+package com.jarvis.assistant
 
 import android.Manifest
 import android.app.Activity
@@ -242,6 +242,9 @@ class MainActivity : Activity() {
         val h = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
         val hello = if (h < 12) "Good morning" else if (h < 18) "Good afternoon" else "Good evening"
         show("$hello, ${store.name.ifBlank { "sir" }}. All systems are online. How may I help?")
+        if (intent.getBooleanExtra("friday_voice_assist", false)) {
+            uiHandler.postDelayed({ micTapped() }, 650L)
+        }
     }
 
 
