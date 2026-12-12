@@ -1,40 +1,44 @@
-# Friday Smartwatch Assistant — Build and Compatibility Plan
+# Friday AI Smartwatch — HK21 Integration Plan
 
-## Product decision
-- Product name: Friday.
-- Default visual theme: Future (midnight navy, electric blue and violet).
-- Alternate visual theme: Classic (black, silver and restrained gold).
-- Assistant voice: feminine British English (en-GB); prefer a configured high-quality voice provider when available, otherwise Android TTS using an en-GB voice.
+## Product and hardware
+- App name: Friday AI Smartwatch.
 - Phone: Cubot KingKong Power 3 (Android).
-- Watch: HARSTCOM T11B, FCC ID supplied as 2BC3X-T11D.
-- Companion app: HryFine.
+- Watch: HK21.
+- Companion app: CO-FIT 2.0.8.
+- Watch-to-phone link: CO-FIT Bluetooth data connection plus the watch's separate Bluetooth calling/audio connection where supported.
+- Voice: British English (en-GB), feminine voice preferred; use a configured online voice when available and Android TTS as fallback.
+- Visual direction: Future theme (midnight navy, electric blue and violet), with Classic as an optional alternative.
 
-## Current repository foundation
-The existing Android application already includes conversational AI routing, saved memory, voice input, text-to-speech integration, notification access, media controls, local model support and online model providers. The first Friday branch rebrands the main app header and application label and changes the primary palette toward the Future theme. Existing AI provider credentials are configured by the user in app settings; no secrets are committed.
+## What the HK21 supports (and what is not established)
+The HK21 guide describes a phone-connected voice-assistant shortcut. The watch is paired through CO-FIT and may also require its separate Bluetooth calling/audio pairing. Pressing the watch's assistant orb currently opens Gemini on the Cubot and displays listening on the watch, which is direct evidence that this watch can invoke the phone's assistant pathway.
 
-## Hardware integration constraints
-HryFine is the companion application, not a documented public SDK. The watch's Bluetooth LE advertisement and service characteristics, GATT write/read behaviour, notification relay and firmware capabilities have not yet been verified for this exact T11B hardware revision. The FCC ID/radio band alone does not prove third-party app installation, a public BLE protocol, microphone access, speaker access or Wear OS compatibility.
+The available guide does not establish Wear OS, a third-party watch-app runtime, a public developer SDK, or a documented BLE protocol for installing/running Friday on the watch. Do not describe the phone APK as a watch APK and do not promise direct installation on the HK21.
 
-Do not claim direct watch-side Friday installation until the device is positively identified as supporting a third-party application runtime. Initial supported architecture is phone-hosted Friday with HryFine continuing to manage the watch. Investigate BLE only after capturing device advertisements and GATT services on the user's own watch, and only use documented/verified characteristics. Avoid disrupting HryFine's existing pairing.
+## Intended working architecture
+1. Friday runs on the Cubot as the AI engine and voice interface.
+2. Friday registers as an Android VoiceInteractionService, so the user can choose Friday as the phone's default digital assistant.
+3. The HK21 orb invokes the phone assistant over its existing Bluetooth connection. When Android routes that request to Friday, Friday opens in voice-assist mode and begins listening.
+4. Friday processes the request on the phone and speaks the response. Audio routing to the HK21 speaker/microphone depends on the HK21's Bluetooth audio profile and the phone's active audio route; this must be tested on the actual devices.
+5. CO-FIT remains installed and paired. Do not replace or interfere with its device-management connection.
 
 ## Implementation milestones
-1. Phone app identity and Future theme foundation (started in this branch).
-2. Add explicit Future / Classic theme selection, persist selection, and verify contrast/accessibility.
-3. Configure feminine en-GB speech output and add in-app voice preview; fallback to Android TTS if a provider is not configured.
-4. Add a dedicated Friday conversation screen and compact watch-friendly response cards on the phone.
-5. Verify Android notification access, microphone, speech recognition and battery optimisation behaviour on the Cubot device.
-6. Inspect HryFine pairing and the T11B BLE services using a controlled diagnostic session. Confirm whether the watch supports notification relay or any third-party data exchange.
-7. Implement only verified watch capabilities; provide a phone-side companion mode when the firmware does not expose an integration API.
-8. Build debug APK, run automated checks, install and test on the Cubot KingKong Power 3, then validate with the paired watch.
+1. Keep the Friday application identity and Future/Classic theme.
+2. Register and expose Friday's Android voice-interaction service and session service.
+3. Add a clear in-app shortcut to Android's default voice-assistant settings.
+4. Launch the Friday voice-assist flow when Android invokes Friday; request microphone permission on first use, then start listening automatically.
+5. Verify on the Cubot that Friday appears in the digital-assistant selector and can be selected.
+6. Verify that the HK21 orb launches Friday rather than Gemini while both Bluetooth links remain connected.
+7. Verify microphone capture and spoken-response routing through the HK21. If the watch audio profile does not expose its mic/speaker to Android assistant audio, retain phone audio as the fallback and document the limitation.
+8. Build and run automated checks; then install on the Cubot and complete the physical HK21 test.
 
 ## Acceptance criteria
-- App launches as Friday.
-- Future theme is the default; Classic remains selectable.
-- Speech recognition uses en-GB.
-- Spoken responses use a feminine en-GB voice where an installed/provider voice supports it, with a graceful fallback.
-- AI conversation and memory remain functional without exposing API keys.
-- Watch compatibility claims are limited to functions tested on the exact T11B device.
-- Existing HryFine pairing and watch functions remain intact.
+- Android app is labelled Friday AI Smartwatch.
+- Friday appears in Android's default digital-assistant choices.
+- Selecting Friday and pressing the HK21 orb launches Friday's listening flow.
+- Friday hears a spoken request, responds, and speaks the answer.
+- HK21 audio routing is only marked successful after testing on the actual watch.
+- CO-FIT pairing and ordinary watch functions remain intact.
+- No claim of direct APK installation on the HK21 unless its firmware is independently shown to support third-party apps.
 
 ## Build and release
-Use the repository's Android Gradle build workflow. A CI debug APK is for installation/testing and is not a signed Play Store release. A release update requires the same signing key as any existing installed release.
+CI debug APKs are for testing on the Cubot, not installation on the HK21. A Play Store/release APK requires the same signing key as any existing release installation.
