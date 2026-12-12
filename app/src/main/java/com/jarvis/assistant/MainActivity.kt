@@ -251,7 +251,7 @@ class MainActivity : Activity() {
     private fun showControlMenu() {
         val items = arrayOf("AI Models", "Memory Centre", "CastPlay  •  Cast to TV", "Music & Spotify", "Voice settings",
             "General settings", "Diagnostics", "Connections", "System tools", "Check for updates",
-            "Clear conversation context")
+            "Clear conversation context", "Set Friday as default phone assistant")
         AlertDialog.Builder(this)
             .setTitle("FRIDAY  /  CONTROL MENU")
             .setItems(items) { _, which ->
@@ -265,9 +265,18 @@ class MainActivity : Activity() {
                     8 -> startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
                     9 -> checkForUpdates()
                     10 -> clearConversationContext()
+                    11 -> openAssistantSettings()
                 }
             }
             .setNegativeButton("CLOSE", null).show()
+    }
+
+    private fun openAssistantSettings() {
+        try {
+            startActivity(Intent(Settings.ACTION_VOICE_INPUT_SETTINGS))
+        } catch (_: Exception) {
+            startActivity(Intent(Settings.ACTION_SETTINGS))
+        }
     }
 
     private fun clearConversationContext() {
