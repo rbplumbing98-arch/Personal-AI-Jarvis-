@@ -14,14 +14,17 @@ class FridayVoiceInteractionSessionService : VoiceInteractionSessionService() {
 private class FridayVoiceInteractionSession(
     context: android.content.Context
 ) : VoiceInteractionSession(context) {
-    private val appContext = context.applicationContext
 
     override fun onShow(args: Bundle?, showFlags: Int) {
         super.onShow(args, showFlags)
-        val launch = Intent(appContext, MainActivity::class.java)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
+        // Launch through Android's assistant session API. A normal application
+        // startActivity() call from this background service can be blocked by
+        // Android's background-activity launch restrictions.
+        val launch = Intent(context, MainActivity::class.java)
             .putExtra("friday_voice_assist", true)
-        appContext.startActivity(launch)
+
+        startVoiceActivity(launch)
         hide()
     }
 }
