@@ -16,15 +16,21 @@ private class FridayVoiceInteractionSession(
 ) : VoiceInteractionSession(context) {
     private val appContext = context.applicationContext
 
+    override fun onPrepareShow(args: Bundle?, showFlags: Int) {
+        super.onPrepareShow(args, showFlags)
+        // Friday uses its own full-screen activity for the assistant interface.
+        // Suppress the empty default session window to avoid a flash.
+        setUiEnabled(false)
+    }
+
     override fun onShow(args: Bundle?, showFlags: Int) {
         super.onShow(args, showFlags)
 
-        // Use the assistant-session launch API rather than a background
-        // application startActivity() call, which Android may block.
         val launch = Intent(appContext, MainActivity::class.java)
             .putExtra("friday_voice_assist", true)
 
-        startVoiceActivity(launch)
-        hide()
+        // Android 8+ assistant-activity API places Friday above the current app
+        // without the transient voice-session window used by startVoiceActivity.
+        startAssistantActivity(launch)
     }
 }
