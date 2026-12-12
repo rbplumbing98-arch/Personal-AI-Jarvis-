@@ -1,4 +1,4 @@
-package com.jarvis.assistant
+package com.Friday.assistant
 
 import android.Manifest
 import android.app.Activity
@@ -81,13 +81,15 @@ class MainActivity : Activity() {
         }
         Speaker.init(this)
 
-        val gold = Color.parseColor("#6F8CFF")
-        val light = Color.parseColor("#E5EBFF")
-        val muted = Color.parseColor("#AAB8D8")
+        val fridayPrefs = getSharedPreferences("friday_ui", MODE_PRIVATE)
+        val classicTheme = fridayPrefs.getString("theme", "future") == "classic"
+        val gold = Color.parseColor(if (classicTheme) "#D9A441" else "#6F8CFF")
+        val light = Color.parseColor(if (classicTheme) "#F5DDA5" else "#E5EBFF")
+        val muted = Color.parseColor(if (classicTheme) "#B9AE96" else "#AAB8D8")
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(px(12), px(12), px(12), px(16))
-            setBackgroundColor(Color.parseColor("#050817"))
+            setBackgroundColor(Color.parseColor(if (classicTheme) "#050709" else "#050817"))
         }
         val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, 0, 0, px(8)) }
         val brand = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -98,11 +100,11 @@ class MainActivity : Activity() {
         top.addView(status)
         top.addView(Button(this).apply {
             text = "☰"; textSize = 21f; setTextColor(light); setBackgroundColor(Color.TRANSPARENT)
-            contentDescription = "Open JARVIS control menu"
+            contentDescription = "Open Friday control menu"
             setOnClickListener { showControlMenu() }
         }, LinearLayout.LayoutParams(px(48), px(48)))
         content.addView(top)
-        content.addView(View(this).apply { setBackgroundColor(Color.parseColor("#273B78")) },
+        content.addView(View(this).apply { setBackgroundColor(if (classicTheme) Color.parseColor("#59421F") else Color.parseColor("#273B78")) },
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, px(1)))
 
         val hubLabel = TextView(this).apply {
@@ -124,7 +126,8 @@ class MainActivity : Activity() {
             text = "$label\n$value"; textSize = 8f; gravity = Gravity.CENTER
             setTextColor(color); setPadding(px(5), px(7), px(5), px(7))
             background = GradientDrawable().apply {
-                setColor(Color.parseColor("#101A35")); setStroke(px(1), Color.parseColor("#425DAA"))
+                setColor(if (classicTheme) Color.parseColor("#15110B") else Color.parseColor("#101A35"))
+                setStroke(px(1), if (classicTheme) Color.parseColor("#80602D") else Color.parseColor("#425DAA"))
                 cornerRadius = px(8).toFloat()
             }
         }
@@ -184,7 +187,7 @@ class MainActivity : Activity() {
             setPadding(px(8), px(2), px(5), px(2))
         }
         val input = EditText(this).apply {
-            hint = "Talk to JARVIS or type a command…"; setHintTextColor(Color.parseColor("#8C7955"))
+            hint = "Talk to Friday or type a command…"; setHintTextColor(Color.parseColor("#8C9CC8"))
             setTextColor(light); textSize = 14f; isSingleLine = true; imeOptions = EditorInfo.IME_ACTION_SEND
             setBackgroundColor(Color.TRANSPARENT)
             setOnEditorActionListener { v, actionId, _ ->
@@ -247,7 +250,7 @@ class MainActivity : Activity() {
             "General settings", "Diagnostics", "Connections", "System tools", "Check for updates",
             "Clear conversation context")
         AlertDialog.Builder(this)
-            .setTitle("J.A.R.V.I.S.  /  CONTROL MENU")
+            .setTitle("FRIDAY  /  CONTROL MENU")
             .setItems(items) { _, which ->
                 when (which) {
                     0 -> openModelManager()
@@ -702,6 +705,13 @@ class MainActivity : Activity() {
         }
         val name = field("Your name", store.name)
         val area = field("Location area", store.area)
+        val themeLabel = TextView(this).apply { text = "FRIDAY INTERFACE THEME"; setTextColor(Color.LTGRAY); textSize = 12f }
+        box.addView(themeLabel)
+        val theme = Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, arrayOf("Future", "Classic"))
+            setSelection(if (getSharedPreferences("friday_ui", MODE_PRIVATE).getString("theme", "future") == "classic") 1 else 0)
+        }
+        box.addView(theme)
         val provider = field("AI mode: hybrid (Qwen online + offline), local, qwen, nvidia or anthropic", store.aiProvider)
         val qwenKey = field("QwenCloud API key (encrypted on this device)", store.qwenApiKey, true)
         val qwenModel = field("Qwen model ID", store.qwenModel)
@@ -818,11 +828,13 @@ class MainActivity : Activity() {
         box.addView(testOfflineVoice)
         box.addView(installOfflineVoice)
         AlertDialog.Builder(this)
-            .setTitle("J.A.R.V.I.S. SETTINGS")
+            .setTitle("FRIDAY SETTINGS")
             .setView(ScrollView(this).apply { addView(box) })
             .setPositiveButton("Save") { _, _ ->
                 store.name = name.text.toString().trim()
                 store.area = area.text.toString().trim()
+                getSharedPreferences("friday_ui", MODE_PRIVATE).edit()
+                    .putString("theme", if (theme.selectedItemPosition == 1) "classic" else "future").apply()
                 store.apiKey = key.text.toString().trim()
                 store.qwenApiKey = qwenKey.text.toString().trim()
                 store.qwenModel = qwenModel.text.toString().trim()
@@ -836,7 +848,7 @@ class MainActivity : Activity() {
                 store.useSpotify = spotify.isChecked
                 store.readAloud = read.isChecked
                 voiceStatus.text = if (store.elevenKey.isBlank()) "VOICE SYSTEM • AUTO / LOCAL VOICE" else "VOICE SYSTEM • AUTO / ONLINE CONFIGURED"
-                show("Settings saved, sir.")
+                show("Settings saved. Restart Friday to apply the selected interface theme.")
             }
             .setNegativeButton("Cancel", null)
             .show()
