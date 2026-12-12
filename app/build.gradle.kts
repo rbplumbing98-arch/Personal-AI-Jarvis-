@@ -6,7 +6,9 @@ android {
     namespace = "com.jarvis.assistant"
     compileSdk = 35
     defaultConfig {
-        applicationId = "com.jarvis.assistant"
+        // Keep the Kotlin namespace for existing source imports, but give Friday
+        // a distinct Android package so it installs alongside the original JARVIS app.
+        applicationId = "com.friday.aismartwatch"
         manifestPlaceholders["appLabel"] = "Friday AI smart watch"
         minSdk = 26
         targetSdk = 34
