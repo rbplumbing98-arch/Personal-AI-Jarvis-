@@ -6,8 +6,10 @@ android {
     namespace = "com.jarvis.assistant"
     compileSdk = 35
     defaultConfig {
-        applicationId = "com.jarvis.assistant"
-        manifestPlaceholders["appLabel"] = "J.A.R.V.I.S."
+        // Keep the Kotlin namespace for existing source imports, but give Friday
+        // a distinct Android package so it installs alongside the original JARVIS app.
+        applicationId = "com.friday.aismartwatch"
+        manifestPlaceholders["appLabel"] = "Friday AI smart watch"
         minSdk = 26
         targetSdk = 34
         versionCode = System.getenv("JARVIS_VERSION_CODE")?.toIntOrNull() ?: 4
@@ -24,7 +26,7 @@ android {
     buildTypes {
         getByName("debug") {
             applicationIdSuffix = ".test"
-            manifestPlaceholders["appLabel"] = "J.A.R.V.I.S. Test"
+            manifestPlaceholders["appLabel"] = "Friday AI smart watch"
         }
         getByName("release") {
             signingConfig = signingConfigs.getByName("release")

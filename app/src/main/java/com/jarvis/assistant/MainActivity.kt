@@ -81,28 +81,30 @@ class MainActivity : Activity() {
         }
         Speaker.init(this)
 
-        val gold = Color.parseColor("#D9A441")
-        val light = Color.parseColor("#F5DDA5")
-        val muted = Color.parseColor("#B9AE96")
+        val fridayPrefs = getSharedPreferences("friday_ui", MODE_PRIVATE)
+        val classicTheme = fridayPrefs.getString("theme", "future") == "classic"
+        val gold = Color.parseColor(if (classicTheme) "#D9A441" else "#6F8CFF")
+        val light = Color.parseColor(if (classicTheme) "#F5DDA5" else "#E5EBFF")
+        val muted = Color.parseColor(if (classicTheme) "#B9AE96" else "#AAB8D8")
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(px(12), px(12), px(12), px(16))
-            setBackgroundColor(Color.parseColor("#050709"))
+            setBackgroundColor(Color.parseColor(if (classicTheme) "#050709" else "#050817"))
         }
         val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, 0, 0, px(8)) }
         val brand = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        brand.addView(TextView(this).apply { text = "J.A.R.V.I.S."; setTextColor(light); textSize = 21f; letterSpacing = 0.16f; typeface = android.graphics.Typeface.create("sans-serif-light", android.graphics.Typeface.NORMAL) })
-        brand.addView(TextView(this).apply { text = "AURELIA  •  PERSONAL AI"; setTextColor(gold); textSize = 8f; letterSpacing = 0.18f })
+        brand.addView(TextView(this).apply { text = "FRIDAY"; setTextColor(light); textSize = 21f; letterSpacing = 0.16f; typeface = android.graphics.Typeface.create("sans-serif-light", android.graphics.Typeface.NORMAL) })
+        brand.addView(TextView(this).apply { text = "PERSONAL AI  •  BRITISH VOICE"; setTextColor(gold); textSize = 8f; letterSpacing = 0.18f })
         top.addView(brand, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         status = TextView(this).apply { text = "● READY"; setTextColor(gold); textSize = 10f; gravity = Gravity.CENTER_VERTICAL }
         top.addView(status)
         top.addView(Button(this).apply {
             text = "☰"; textSize = 21f; setTextColor(light); setBackgroundColor(Color.TRANSPARENT)
-            contentDescription = "Open JARVIS control menu"
+            contentDescription = "Open Friday control menu"
             setOnClickListener { showControlMenu() }
         }, LinearLayout.LayoutParams(px(48), px(48)))
         content.addView(top)
-        content.addView(View(this).apply { setBackgroundColor(Color.parseColor("#59421F")) },
+        content.addView(View(this).apply { setBackgroundColor(if (classicTheme) Color.parseColor("#59421F") else Color.parseColor("#273B78")) },
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, px(1)))
 
         val hubLabel = TextView(this).apply {
@@ -115,7 +117,7 @@ class MainActivity : Activity() {
         content.addView(hud, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, px(310))
             .apply { setMargins(0, px(2), 0, 0) })
         content.addView(TextView(this).apply {
-            text = "AURELIA  •  ALWAYS READY"; setTextColor(light); textSize = 9f
+            text = "FRIDAY  •  ALWAYS READY"; setTextColor(light); textSize = 9f
             letterSpacing = 0.2f; gravity = Gravity.CENTER; setPadding(0, 0, 0, px(8))
         })
 
@@ -124,7 +126,8 @@ class MainActivity : Activity() {
             text = "$label\n$value"; textSize = 8f; gravity = Gravity.CENTER
             setTextColor(color); setPadding(px(5), px(7), px(5), px(7))
             background = GradientDrawable().apply {
-                setColor(Color.parseColor("#15110B")); setStroke(px(1), Color.parseColor("#80602D"))
+                setColor(if (classicTheme) Color.parseColor("#15110B") else Color.parseColor("#101A35"))
+                setStroke(px(1), if (classicTheme) Color.parseColor("#80602D") else Color.parseColor("#425DAA"))
                 cornerRadius = px(8).toFloat()
             }
         }
@@ -138,7 +141,7 @@ class MainActivity : Activity() {
         val aiLabel = if (store.aiProvider == "local") {
             if (localReady) "LOCAL READY" else if (onlineReady) "ONLINE BACKUP" else "MODEL NEEDED"
         } else store.aiProvider.uppercase(Locale.ROOT)
-        indicators.addView(indicator("AI CORE", aiLabel, if (activeKeyMissing) Color.parseColor("#E5A33A") else light),
+        indicators.addView(indicator("AI CORE", aiLabel, if (activeKeyMissing) Color.parseColor("#8A9FFF") else light),
             LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { setMargins(0, 0, px(5), 0) })
         val network = (getSystemService(CONNECTIVITY_SERVICE) as android.net.ConnectivityManager).activeNetwork != null
         indicators.addView(indicator("NETWORK", if (network) "CONNECTED" else "OFFLINE",
@@ -184,7 +187,7 @@ class MainActivity : Activity() {
             setPadding(px(8), px(2), px(5), px(2))
         }
         val input = EditText(this).apply {
-            hint = "Talk to JARVIS or type a command…"; setHintTextColor(Color.parseColor("#8C7955"))
+            hint = "Talk to Friday or type a command…"; setHintTextColor(Color.parseColor("#8C9CC8"))
             setTextColor(light); textSize = 14f; isSingleLine = true; imeOptions = EditorInfo.IME_ACTION_SEND
             setBackgroundColor(Color.TRANSPARENT)
             setOnEditorActionListener { v, actionId, _ ->
@@ -239,15 +242,18 @@ class MainActivity : Activity() {
         val h = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
         val hello = if (h < 12) "Good morning" else if (h < 18) "Good afternoon" else "Good evening"
         show("$hello, ${store.name.ifBlank { "sir" }}. All systems are online. How may I help?")
+        if (intent.getBooleanExtra("friday_voice_assist", false)) {
+            uiHandler.postDelayed({ micTapped() }, 650L)
+        }
     }
 
 
     private fun showControlMenu() {
         val items = arrayOf("AI Models", "Memory Centre", "CastPlay  •  Cast to TV", "Music & Spotify", "Voice settings",
             "General settings", "Diagnostics", "Connections", "System tools", "Check for updates",
-            "Clear conversation context")
+            "Clear conversation context", "Set Friday as default phone assistant")
         AlertDialog.Builder(this)
-            .setTitle("J.A.R.V.I.S.  /  CONTROL MENU")
+            .setTitle("FRIDAY  /  CONTROL MENU")
             .setItems(items) { _, which ->
                 when (which) {
                     0 -> openModelManager()
@@ -259,9 +265,18 @@ class MainActivity : Activity() {
                     8 -> startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
                     9 -> checkForUpdates()
                     10 -> clearConversationContext()
+                    11 -> openAssistantSettings()
                 }
             }
             .setNegativeButton("CLOSE", null).show()
+    }
+
+    private fun openAssistantSettings() {
+        try {
+            startActivity(Intent(Settings.ACTION_VOICE_INPUT_SETTINGS))
+        } catch (_: Exception) {
+            startActivity(Intent(Settings.ACTION_SETTINGS))
+        }
     }
 
     private fun clearConversationContext() {
@@ -702,6 +717,13 @@ class MainActivity : Activity() {
         }
         val name = field("Your name", store.name)
         val area = field("Location area", store.area)
+        val themeLabel = TextView(this).apply { text = "FRIDAY INTERFACE THEME"; setTextColor(Color.LTGRAY); textSize = 12f }
+        box.addView(themeLabel)
+        val theme = Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, arrayOf("Future", "Classic"))
+            setSelection(if (getSharedPreferences("friday_ui", MODE_PRIVATE).getString("theme", "future") == "classic") 1 else 0)
+        }
+        box.addView(theme)
         val provider = field("AI mode: hybrid (Qwen online + offline), local, qwen, nvidia or anthropic", store.aiProvider)
         val qwenKey = field("QwenCloud API key (encrypted on this device)", store.qwenApiKey, true)
         val qwenModel = field("Qwen model ID", store.qwenModel)
@@ -818,11 +840,13 @@ class MainActivity : Activity() {
         box.addView(testOfflineVoice)
         box.addView(installOfflineVoice)
         AlertDialog.Builder(this)
-            .setTitle("J.A.R.V.I.S. SETTINGS")
+            .setTitle("FRIDAY SETTINGS")
             .setView(ScrollView(this).apply { addView(box) })
             .setPositiveButton("Save") { _, _ ->
                 store.name = name.text.toString().trim()
                 store.area = area.text.toString().trim()
+                getSharedPreferences("friday_ui", MODE_PRIVATE).edit()
+                    .putString("theme", if (theme.selectedItemPosition == 1) "classic" else "future").apply()
                 store.apiKey = key.text.toString().trim()
                 store.qwenApiKey = qwenKey.text.toString().trim()
                 store.qwenModel = qwenModel.text.toString().trim()
@@ -836,7 +860,7 @@ class MainActivity : Activity() {
                 store.useSpotify = spotify.isChecked
                 store.readAloud = read.isChecked
                 voiceStatus.text = if (store.elevenKey.isBlank()) "VOICE SYSTEM • AUTO / LOCAL VOICE" else "VOICE SYSTEM • AUTO / ONLINE CONFIGURED"
-                show("Settings saved, sir.")
+                show("Settings saved. Restart Friday to apply the selected interface theme.")
             }
             .setNegativeButton("Cancel", null)
             .show()
