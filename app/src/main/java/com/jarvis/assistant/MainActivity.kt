@@ -81,18 +81,18 @@ class MainActivity : Activity() {
         }
         Speaker.init(this)
 
-        val gold = Color.parseColor("#D9A441")
-        val light = Color.parseColor("#F5DDA5")
-        val muted = Color.parseColor("#B9AE96")
+        val gold = Color.parseColor("#6F8CFF")
+        val light = Color.parseColor("#E5EBFF")
+        val muted = Color.parseColor("#AAB8D8")
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(px(12), px(12), px(12), px(16))
-            setBackgroundColor(Color.parseColor("#050709"))
+            setBackgroundColor(Color.parseColor("#050817"))
         }
         val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, 0, 0, px(8)) }
         val brand = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        brand.addView(TextView(this).apply { text = "J.A.R.V.I.S."; setTextColor(light); textSize = 21f; letterSpacing = 0.16f; typeface = android.graphics.Typeface.create("sans-serif-light", android.graphics.Typeface.NORMAL) })
-        brand.addView(TextView(this).apply { text = "AURELIA  •  PERSONAL AI"; setTextColor(gold); textSize = 8f; letterSpacing = 0.18f })
+        brand.addView(TextView(this).apply { text = "FRIDAY"; setTextColor(light); textSize = 21f; letterSpacing = 0.16f; typeface = android.graphics.Typeface.create("sans-serif-light", android.graphics.Typeface.NORMAL) })
+        brand.addView(TextView(this).apply { text = "PERSONAL AI  •  BRITISH VOICE"; setTextColor(gold); textSize = 8f; letterSpacing = 0.18f })
         top.addView(brand, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         status = TextView(this).apply { text = "● READY"; setTextColor(gold); textSize = 10f; gravity = Gravity.CENTER_VERTICAL }
         top.addView(status)
@@ -102,7 +102,7 @@ class MainActivity : Activity() {
             setOnClickListener { showControlMenu() }
         }, LinearLayout.LayoutParams(px(48), px(48)))
         content.addView(top)
-        content.addView(View(this).apply { setBackgroundColor(Color.parseColor("#59421F")) },
+        content.addView(View(this).apply { setBackgroundColor(Color.parseColor("#273B78")) },
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, px(1)))
 
         val hubLabel = TextView(this).apply {
@@ -115,7 +115,7 @@ class MainActivity : Activity() {
         content.addView(hud, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, px(310))
             .apply { setMargins(0, px(2), 0, 0) })
         content.addView(TextView(this).apply {
-            text = "AURELIA  •  ALWAYS READY"; setTextColor(light); textSize = 9f
+            text = "FRIDAY  •  ALWAYS READY"; setTextColor(light); textSize = 9f
             letterSpacing = 0.2f; gravity = Gravity.CENTER; setPadding(0, 0, 0, px(8))
         })
 
@@ -124,7 +124,7 @@ class MainActivity : Activity() {
             text = "$label\n$value"; textSize = 8f; gravity = Gravity.CENTER
             setTextColor(color); setPadding(px(5), px(7), px(5), px(7))
             background = GradientDrawable().apply {
-                setColor(Color.parseColor("#15110B")); setStroke(px(1), Color.parseColor("#80602D"))
+                setColor(Color.parseColor("#101A35")); setStroke(px(1), Color.parseColor("#425DAA"))
                 cornerRadius = px(8).toFloat()
             }
         }
@@ -138,7 +138,7 @@ class MainActivity : Activity() {
         val aiLabel = if (store.aiProvider == "local") {
             if (localReady) "LOCAL READY" else if (onlineReady) "ONLINE BACKUP" else "MODEL NEEDED"
         } else store.aiProvider.uppercase(Locale.ROOT)
-        indicators.addView(indicator("AI CORE", aiLabel, if (activeKeyMissing) Color.parseColor("#E5A33A") else light),
+        indicators.addView(indicator("AI CORE", aiLabel, if (activeKeyMissing) Color.parseColor("#8A9FFF") else light),
             LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { setMargins(0, 0, px(5), 0) })
         val network = (getSystemService(CONNECTIVITY_SERVICE) as android.net.ConnectivityManager).activeNetwork != null
         indicators.addView(indicator("NETWORK", if (network) "CONNECTED" else "OFFLINE",
