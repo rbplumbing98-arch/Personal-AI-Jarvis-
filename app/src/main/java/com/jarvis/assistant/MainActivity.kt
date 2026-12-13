@@ -233,7 +233,8 @@ class MainActivity : Activity() {
             this,
             { t -> runOnUiThread { ask(t) } },
             { on -> runOnUiThread { hud.mode = if (on) 1 else 0; status.text = if (on) "● LISTENING" else "● READY" } },
-            { msg -> runOnUiThread { show(msg) } }
+            { msg -> runOnUiThread { show(msg) } },
+            { runOnUiThread { openSpeechDialog() } }
         )
 
         val h = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
@@ -602,6 +603,19 @@ class MainActivity : Activity() {
         brain.handle(t) { show(it) }
     }
 
+    private val SPEECH_REQUEST = 7701
+
+    private fun openSpeechDialog() {
+        val intent = Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+            .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            .putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, "Speak to Jarvis")
+        try {
+            startActivityForResult(intent, SPEECH_REQUEST)
+        } catch (_: android.content.ActivityNotFoundException) {
+            show("This phone has no speech service, sir. Install or enable the Google app.")
+        }
+    }
+
     private fun micTapped() {
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 1)
@@ -683,6 +697,12 @@ class MainActivity : Activity() {
     @Deprecated("Deprecated in Android API; retained for this Activity-based app.")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == SPEECH_REQUEST) {
+            val heard = data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+            if (resultCode == RESULT_OK && !heard.isNullOrBlank()) ask(heard)
+            else show("I did not catch that, sir.")
+            return
+        }
         if (requestCode == MODEL_PICK_REQUEST && resultCode == RESULT_OK) {
             val uri = data?.data ?: return
             status.text = "● IMPORTING MODEL"
