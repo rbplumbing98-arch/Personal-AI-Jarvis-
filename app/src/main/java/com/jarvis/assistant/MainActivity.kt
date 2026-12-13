@@ -84,7 +84,6 @@ class MainActivity : Activity() {
         val gold = Color.parseColor("#D9A441")
         val light = Color.parseColor("#F5DDA5")
         val muted = Color.parseColor("#B9AE96")
-        val gold = Color.parseColor("#E5B454"); val light = Color.parseColor("#F7E6BD"); val muted = Color.parseColor("#B9AE96")
         val dark = Color.parseColor("#080705")
         fun box(fill: String, line: String) = GradientDrawable().apply { setColor(Color.parseColor(fill)); setStroke(px(1), Color.parseColor(line)); cornerRadius = px(16).toFloat() }
         fun label(t: String, size: Float, color: Int) = TextView(this).apply { text = t; textSize = size; setTextColor(color) }
