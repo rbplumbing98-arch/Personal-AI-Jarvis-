@@ -56,7 +56,9 @@ class Brain(context: Context, private val store: Store) {
             if (Commands.isYes(l)) {
                 val alarm = Intent(AlarmClock.ACTION_SET_ALARM).putExtra(AlarmClock.EXTRA_HOUR, r.hour)
                     .putExtra(AlarmClock.EXTRA_MINUTES, r.minute).putExtra(AlarmClock.EXTRA_MESSAGE, r.text)
-                return reply(if (launch(alarm)) "Sent to your clock app for ${r.clock()}, sir. Please check it is switched on." else "I could not open a clock app, sir.")
+                val opened = launch(alarm)
+                if (opened) ctx.getSharedPreferences("jarvis", 0).edit().putString("last_reminder", "${r.clock()}  ${r.text}").apply()
+                return reply(if (opened) "Sent to your clock app for ${r.clock()}, sir. Please check it is switched on." else "I could not open a clock app, sir.")
             }
             if (Commands.isNo(l)) return reply("Cancelled, sir.")
         }

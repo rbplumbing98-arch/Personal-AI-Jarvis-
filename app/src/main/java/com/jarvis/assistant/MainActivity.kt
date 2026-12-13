@@ -84,146 +84,78 @@ class MainActivity : Activity() {
         val gold = Color.parseColor("#D9A441")
         val light = Color.parseColor("#F5DDA5")
         val muted = Color.parseColor("#B9AE96")
-        val content = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(px(12), px(12), px(12), px(16))
-            setBackgroundColor(Color.parseColor("#050709"))
+        val gold = Color.parseColor("#E5B454"); val light = Color.parseColor("#F7E6BD"); val muted = Color.parseColor("#B9AE96")
+        val dark = Color.parseColor("#080705")
+        fun box(fill: String, line: String) = GradientDrawable().apply { setColor(Color.parseColor(fill)); setStroke(px(1), Color.parseColor(line)); cornerRadius = px(16).toFloat() }
+        fun label(t: String, size: Float, color: Int) = TextView(this).apply { text = t; textSize = size; setTextColor(color) }
+        fun button(t: String, fg: Int, bg: GradientDrawable?, action: () -> Unit) = Button(this).apply {
+            text = t; textSize = 14f; isAllCaps = false; setTextColor(fg); stateListAnimator = null
+            if (bg == null) setBackgroundColor(Color.TRANSPARENT) else background = bg
+            setOnClickListener { action() }
         }
-        val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, 0, 0, px(8)) }
+        fun line(vararg views: View) = LinearLayout(this).apply {
+            views.forEachIndexed { n, v -> addView(v, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply { if (n > 0) marginStart = px(10) }) }
+        }
+        fun card(title: String, body: TextView) = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; background = box("#131009", "#8A6A2C"); setPadding(px(14), px(12), px(14), px(12))
+            addView(label(title, 12f, gold)); addView(body)
+        }
+        val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(px(18), px(12), px(18), px(8)) }
+        fun put(v: View, height: Int = ViewGroup.LayoutParams.WRAP_CONTENT) =
+            content.addView(v, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, height).apply { bottomMargin = px(12) })
+
+        val hourNow = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+        val hello = if (hourNow < 12) "Good morning" else if (hourNow < 18) "Good afternoon" else "Good evening"
         val brand = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        brand.addView(TextView(this).apply { text = "J.A.R.V.I.S."; setTextColor(light); textSize = 21f; letterSpacing = 0.16f; typeface = android.graphics.Typeface.create("sans-serif-light", android.graphics.Typeface.NORMAL) })
-        brand.addView(TextView(this).apply { text = "AURELIA  •  PERSONAL AI"; setTextColor(gold); textSize = 8f; letterSpacing = 0.18f })
+        brand.addView(label("JARVIS", 22f, gold).apply { letterSpacing = 0.2f })
+        brand.addView(label("$hello, ${store.name.ifBlank { "sir" }}", 13f, muted))
+        status = label("● READY", 11f, gold)
+        val top = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         top.addView(brand, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        status = TextView(this).apply { text = "● READY"; setTextColor(gold); textSize = 10f; gravity = Gravity.CENTER_VERTICAL }
         top.addView(status)
-        top.addView(Button(this).apply {
-            text = "☰"; textSize = 21f; setTextColor(light); setBackgroundColor(Color.TRANSPARENT)
-            contentDescription = "Open JARVIS control menu"
-            setOnClickListener { showControlMenu() }
-        }, LinearLayout.LayoutParams(px(48), px(48)))
-        content.addView(top)
-        content.addView(View(this).apply { setBackgroundColor(Color.parseColor("#59421F")) },
-            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, px(1)))
+        top.addView(button("☰", gold, null) { showControlMenu() }.apply { textSize = 22f; contentDescription = "Menu" }, LinearLayout.LayoutParams(px(52), px(52)))
+        put(top)
 
-        val hubLabel = TextView(this).apply {
-            text = "VOICE INTERFACE  /  INTELLIGENCE SYSTEM"
-            setTextColor(gold); textSize = 10f; letterSpacing = 0.24f
-            gravity = Gravity.CENTER; setPadding(0, px(12), 0, 0)
-        }
-        content.addView(hubLabel)
         hud = AureliaView(this)
-        content.addView(hud, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, px(310))
-            .apply { setMargins(0, px(2), 0, 0) })
-        content.addView(TextView(this).apply {
-            text = "AURELIA  •  ALWAYS READY"; setTextColor(light); textSize = 9f
-            letterSpacing = 0.2f; gravity = Gravity.CENTER; setPadding(0, 0, 0, px(8))
-        })
+        weatherView = label("Connecting…", 14f, light)
+        clockView = label("Loading…", 14f, light)
+        put(line(card("Weather", weatherView!!), card("Time", clockView!!)))
+        val saved = getSharedPreferences("jarvis", MODE_PRIVATE).getString("last_reminder", null)
+        put(card("Last reminder set", label(saved ?: "None yet. Say: remind me at 4 to call.", 18f, light).apply { tag = "reminder" }))
 
-        val indicators = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; setPadding(0, px(2), 0, px(12)) }
-        fun indicator(label: String, value: String, color: Int): TextView = TextView(this).apply {
-            text = "$label\n$value"; textSize = 8f; gravity = Gravity.CENTER
-            setTextColor(color); setPadding(px(5), px(7), px(5), px(7))
-            background = GradientDrawable().apply {
-                setColor(Color.parseColor("#15110B")); setStroke(px(1), Color.parseColor("#80602D"))
-                cornerRadius = px(8).toFloat()
-            }
-        }
-        val voiceLabel = if (store.elevenKey.isNotBlank() && store.voiceId.isNotBlank()) "ELEVEN CONFIG" else "LOCAL VOICE"
-        indicators.addView(indicator("VOICE", voiceLabel, light),
-            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { setMargins(0, 0, px(5), 0) })
-        val localReady = LocalAi.hasModel(this)
-        val onlineReady = store.nvidiaApiKey.isNotBlank() || store.apiKey.isNotBlank()
-        val activeKeyMissing = if (store.aiProvider == "nvidia") store.nvidiaApiKey.isBlank()
-            else if (store.aiProvider == "anthropic") store.apiKey.isBlank() else !localReady && !onlineReady
-        val aiLabel = if (store.aiProvider == "local") {
-            if (localReady) "LOCAL READY" else if (onlineReady) "ONLINE BACKUP" else "MODEL NEEDED"
-        } else store.aiProvider.uppercase(Locale.ROOT)
-        indicators.addView(indicator("AI CORE", aiLabel, if (activeKeyMissing) Color.parseColor("#E5A33A") else light),
-            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { setMargins(0, 0, px(5), 0) })
-        val network = (getSystemService(CONNECTIVITY_SERVICE) as android.net.ConnectivityManager).activeNetwork != null
-        indicators.addView(indicator("NETWORK", if (network) "CONNECTED" else "OFFLINE",
-            if (network) light else Color.parseColor("#E5A33A")),
-            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        content.addView(indicators)
-
-        val intelligenceRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        val modelReady = LocalAi.hasModel(this)
-        val diagnosticsText = "AI  •  ${store.aiProvider.uppercase(Locale.ROOT)}\nOFFLINE MODEL  •  ${if (modelReady) "READY" else "NOT INSTALLED"}\nNETWORK  •  ${if (network) "CONNECTED" else "OFFLINE"}"
-        intelligenceRow.addView(panel("LEFT CONSOLE  /  DIAGNOSTICS", diagnosticsText), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { setMargins(0, 0, px(5), 0) })
-        val eventCard = panel("RIGHT CONSOLE  /  LIVE ACTIVITY", "QUANTUM CORE INITIALISED\nVOICE INTERFACE READY\nMEMORY CENTRE  •  ${store.memories().size} ENTRIES")
-        eventFeed = eventCard.getChildAt(1) as TextView
-        intelligenceRow.addView(eventCard, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        content.addView(intelligenceRow, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(0, 0, 0, px(9)) })
-
-        val weatherCard = panel("LIVE WEATHER", "Connecting to weather feed…")
-        weatherView = weatherCard.getChildAt(1) as TextView
-        content.addView(weatherCard, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-            .apply { setMargins(0, 0, 0, px(9)) })
-        val timeCard = panel("LOCAL TIME  /  AFRICA-JOHANNESBURG", "Loading local time…")
-        clockView = timeCard.getChildAt(1) as TextView
-        content.addView(timeCard, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-            .apply { setMargins(0, 0, 0, px(10)) })
-        clockTick.run()
+        caption = label("", 16f, light).apply { minLines = 2 }
+        you = label("", 12f, muted)
+        voiceStatus = label("", 11f, muted)
+        val reply = card("Last reply", caption)
+        reply.addView(you); reply.addView(voiceStatus)
+        reply.addView(button("■ Stop audio", gold, null) { Speaker.stop(); hud.mode = 0; status.text = "● READY" })
+        put(reply)
+        put(line(button("Read messages", gold, box("#131009", "#8A6A2C")) { ask("read my messages") },
+            button("My notes", gold, box("#131009", "#8A6A2C")) { ask("show my notes") }), px(54))
+        put(line(button("Navigate home", gold, box("#131009", "#8A6A2C")) { ask("navigate home") },
+            button("Play music", gold, box("#131009", "#8A6A2C")) { ask("play music") }), px(54))
         weatherView?.let { refreshWeather(it) }
+        clockTick.run()
 
-        voiceStatus = TextView(this).apply {
-            text = if (store.elevenKey.isBlank()) "VOICE SYSTEM  •  AUTO / LOCAL VOICE" else "VOICE SYSTEM  •  AUTO / ONLINE CONFIGURED"
-            setTextColor(gold); textSize = 9f; setPadding(px(3), px(4), px(3), 0)
-        }
-        content.addView(voiceStatus)
-        caption = TextView(this).apply { setTextColor(light); textSize = 15f; minLines = 2; setPadding(px(3), px(8), px(3), px(4)) }
-        you = TextView(this).apply { setTextColor(Color.parseColor("#C99A43")); textSize = 11f; setPadding(px(3), 0, px(3), px(7)) }
-        content.addView(caption); content.addView(you)
-
-        val row = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            background = GradientDrawable().apply {
-                setColor(Color.parseColor("#11100D")); setStroke(px(1), Color.parseColor("#70552A"))
-                cornerRadius = px(12).toFloat()
-            }
-            setPadding(px(8), px(2), px(5), px(2))
-        }
         val input = EditText(this).apply {
-            hint = "Talk to JARVIS or type a command…"; setHintTextColor(Color.parseColor("#8C7955"))
-            setTextColor(light); textSize = 14f; isSingleLine = true; imeOptions = EditorInfo.IME_ACTION_SEND
-            setBackgroundColor(Color.TRANSPARENT)
+            hint = "Type a command…"; setHintTextColor(muted); setTextColor(light); textSize = 15f
+            isSingleLine = true; imeOptions = EditorInfo.IME_ACTION_SEND
+            background = box("#11100D", "#8A6A2C"); setPadding(px(14), 0, px(14), 0)
             setOnEditorActionListener { v, actionId, _ ->
                 if (actionId == EditorInfo.IME_ACTION_SEND) { val t = v.text.toString(); v.text = ""; ask(t); true } else false
             }
         }
-        row.addView(input, LinearLayout.LayoutParams(0, px(54), 1f))
-        row.addView(Button(this).apply {
-            text = "◉"; textSize = 20f; setTextColor(light); setBackgroundColor(Color.parseColor("#38270D"))
-            contentDescription = "Activate microphone"; setOnClickListener { micTapped() }
-        }, LinearLayout.LayoutParams(px(54), px(48)))
-        content.addView(row)
-        content.addView(Button(this).apply {
-            text = "■  STOP AUDIO"; textSize = 9f; setTextColor(muted); setBackgroundColor(Color.TRANSPARENT)
-            setOnClickListener { Speaker.stop(); hud.mode = 0; status.text = "● READY" }
-        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, px(38)))
+        val talkRow = LinearLayout(this).apply { setPadding(px(18), px(4), px(18), px(8)) }
+        talkRow.addView(input, LinearLayout.LayoutParams(0, px(56), 1f))
+        talkRow.addView(button("Talk", dark, box("#E5B454", "#E5B454")) { micTapped() }, LinearLayout.LayoutParams(px(96), px(56)).apply { marginStart = px(10) })
+        val nav = line(button("Home", light, box("#38270D", "#38270D")) { show("At your service, sir.") },
+            button("Memory", muted, null) { openMemoryManager() }, button("Settings", muted, null) { openSettings() })
+        nav.setPadding(px(18), 0, px(18), px(8))
 
-        // Slim navigation rail and scrollable mobile dashboard.
-        val shell = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setBackgroundColor(Color.parseColor("#050709")) }
-        val rail = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-            setPadding(px(3), px(12), px(3), px(8))
-            background = GradientDrawable().apply { setColor(Color.parseColor("#090A0B")); setStroke(px(1), Color.parseColor("#382B17")) }
-        }
-        fun railAction(glyph: String, label: String, action: () -> Unit) {
-            rail.addView(Button(this).apply {
-                text = "$glyph\n$label"; textSize = 8f; isAllCaps = false
-                setTextColor(Color.parseColor("#E5BD70")); setBackgroundColor(Color.TRANSPARENT)
-                contentDescription = label; setOnClickListener { action() }
-            }, LinearLayout.LayoutParams(px(48), px(58)))
-        }
-        railAction("⌂", "HUB") { show("Quantum Core is online, sir.") }
-        railAction("◈", "MEM") { openMemoryManager() }
-        railAction("◉", "AI") { openModelManager() }
-        railAction("⚙", "SET") { openSettings() }
-        railAction("⋯", "MORE") { showControlMenu() }
-        shell.addView(rail, LinearLayout.LayoutParams(px(54), ViewGroup.LayoutParams.MATCH_PARENT))
-        val dashboardScroll = ScrollView(this).apply { isFillViewport = true; setBackgroundColor(Color.parseColor("#050709")); addView(content) }
-        shell.addView(dashboardScroll, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
+        val shell = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(dark); fitsSystemWindows = true }
+        shell.addView(ScrollView(this).apply { addView(content) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        shell.addView(talkRow)
+        shell.addView(nav, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, px(60)))
         setContentView(shell)
 
         Speaker.onState = { on ->
@@ -237,8 +169,6 @@ class MainActivity : Activity() {
             { runOnUiThread { openSpeechDialog() } }
         )
 
-        val h = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
-        val hello = if (h < 12) "Good morning" else if (h < 18) "Good afternoon" else "Good evening"
         show("$hello, ${store.name.ifBlank { "sir" }}. All systems are online. How may I help?")
     }
 
@@ -592,6 +522,13 @@ class MainActivity : Activity() {
         caption.text = text
         eventFeed?.text = "JARVIS RESPONSE\n" + text.take(115)
         Speaker.say(text)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        getSharedPreferences("jarvis", MODE_PRIVATE).getString("last_reminder", null)?.let {
+            window.decorView.findViewWithTag<TextView>("reminder")?.text = it
+        }
     }
 
     private fun ask(t: String) {
