@@ -155,7 +155,7 @@ class MainActivity : Activity() {
         intelligenceRow.addView(eventCard, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         content.addView(intelligenceRow, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(0, 0, 0, px(9)) })
 
-        val weatherCard = panel("LIVE WEATHER  /  CENTURION", "Connecting to weather feed…")
+        val weatherCard = panel("LIVE WEATHER", "Connecting to weather feed…")
         weatherView = weatherCard.getChildAt(1) as TextView
         content.addView(weatherCard, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             .apply { setMargins(0, 0, 0, px(9)) })
@@ -544,7 +544,14 @@ class MainActivity : Activity() {
             var result = "Weather feed unavailable\nCheck your internet connection"
             var connection: HttpURLConnection? = null
             try {
-                val endpoint = "https://api.open-meteo.com/v1/forecast?latitude=-25.8601&longitude=28.1878&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m&timezone=Africa%2FJohannesburg"
+                var lat = -25.8601
+                var lon = 28.1878
+                val area = store.area
+                if (area.isNotBlank()) {
+                    val geo = JSONObject(java.net.URL("https://geocoding-api.open-meteo.com/v1/search?count=1&name=" + java.net.URLEncoder.encode(area, "UTF-8")).readText())
+                    geo.optJSONArray("results")?.optJSONObject(0)?.let { lat = it.getDouble("latitude"); lon = it.getDouble("longitude") }
+                }
+                val endpoint = "https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m&timezone=auto"
                 connection = URL(endpoint).openConnection() as HttpURLConnection
                 connection.connectTimeout = 8000
                 connection.readTimeout = 8000
@@ -726,7 +733,7 @@ class MainActivity : Activity() {
                 Thread {
                     var failure: String? = null
                     val choices = try {
-                        val connection = (URL("https://api.elevenlabs.io/v2/voices?accent=british&gender=female&language=en&page_size=100&sort=name&sort_direction=asc")
+                        val connection = (URL("https://api.elevenlabs.io/v2/voices?accent=british&gender=male&language=en&page_size=100&sort=name&sort_direction=asc")
                             .openConnection() as HttpURLConnection).apply {
                             requestMethod = "GET"
                             connectTimeout = 12000
