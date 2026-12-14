@@ -56,6 +56,7 @@ object Speaker {
                 }
                 val preferred = offlineEnglish.sortedWith(
                     compareByDescending<Voice> { it.locale.country.equals("GB", true) }
+                        .thenByDescending { v -> listOf("gbd", "rjs", "gbb").any { v.name.contains("-$it-") } }
                         .thenByDescending { it.quality }
                 ).firstOrNull()
                 if (preferred != null) {
@@ -71,7 +72,7 @@ object Speaker {
                         else "OFFLINE VOICE NEEDS AN INSTALLED LOCAL VOICE"
                     )
                 }
-                engine.setPitch(.94f)
+                engine.setPitch(.82f)
                 engine.setSpeechRate(.92f)
                 engine.setAudioAttributes(
                     AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANT)
@@ -110,12 +111,12 @@ object Speaker {
     fun say(text: String, flush: Boolean = true) = enqueue(text, Engine.AUTO, flush)
 
     fun testOnlineVoice() = enqueue(
-        "Online voice test. Friday voice system is connected. How may I assist you?",
+        "Online voice test. Jarvis voice system is connected. How may I assist you?",
         Engine.ONLINE, true
     )
 
     fun testOfflineVoice() = enqueue(
-        "Offline voice test. Friday voice system is running locally on this device.",
+        "Offline voice test. Jarvis voice system is running locally on this device.",
         Engine.OFFLINE, true
     )
 

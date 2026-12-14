@@ -42,7 +42,7 @@ import kotlinx.coroutines.launch
 class MainActivity : Activity() {
     private lateinit var store: Store
     private lateinit var brain: Brain
-    private lateinit var hud: AureliaView
+    private lateinit var hud: OrbView
     private lateinit var status: TextView
     private lateinit var caption: TextView
     private lateinit var you: TextView
@@ -84,146 +84,58 @@ class MainActivity : Activity() {
         val gold = Color.parseColor("#D9A441")
         val light = Color.parseColor("#F5DDA5")
         val muted = Color.parseColor("#B9AE96")
-        val content = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(px(12), px(12), px(12), px(16))
-            setBackgroundColor(Color.parseColor("#050709"))
-        }
-        val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, 0, 0, px(8)) }
-        val brand = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        brand.addView(TextView(this).apply { text = "J.A.R.V.I.S."; setTextColor(light); textSize = 21f; letterSpacing = 0.16f; typeface = android.graphics.Typeface.create("sans-serif-light", android.graphics.Typeface.NORMAL) })
-        brand.addView(TextView(this).apply { text = "AURELIA  •  PERSONAL AI"; setTextColor(gold); textSize = 8f; letterSpacing = 0.18f })
-        top.addView(brand, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        status = TextView(this).apply { text = "● READY"; setTextColor(gold); textSize = 10f; gravity = Gravity.CENTER_VERTICAL }
-        top.addView(status)
-        top.addView(Button(this).apply {
-            text = "☰"; textSize = 21f; setTextColor(light); setBackgroundColor(Color.TRANSPARENT)
-            contentDescription = "Open JARVIS control menu"
-            setOnClickListener { showControlMenu() }
-        }, LinearLayout.LayoutParams(px(48), px(48)))
-        content.addView(top)
-        content.addView(View(this).apply { setBackgroundColor(Color.parseColor("#59421F")) },
-            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, px(1)))
-
-        val hubLabel = TextView(this).apply {
-            text = "VOICE INTERFACE  /  INTELLIGENCE SYSTEM"
-            setTextColor(gold); textSize = 10f; letterSpacing = 0.24f
-            gravity = Gravity.CENTER; setPadding(0, px(12), 0, 0)
-        }
-        content.addView(hubLabel)
-        hud = AureliaView(this)
-        content.addView(hud, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, px(310))
-            .apply { setMargins(0, px(2), 0, 0) })
-        content.addView(TextView(this).apply {
-            text = "AURELIA  •  ALWAYS READY"; setTextColor(light); textSize = 9f
-            letterSpacing = 0.2f; gravity = Gravity.CENTER; setPadding(0, 0, 0, px(8))
-        })
-
-        val indicators = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; setPadding(0, px(2), 0, px(12)) }
-        fun indicator(label: String, value: String, color: Int): TextView = TextView(this).apply {
-            text = "$label\n$value"; textSize = 8f; gravity = Gravity.CENTER
-            setTextColor(color); setPadding(px(5), px(7), px(5), px(7))
-            background = GradientDrawable().apply {
-                setColor(Color.parseColor("#15110B")); setStroke(px(1), Color.parseColor("#80602D"))
-                cornerRadius = px(8).toFloat()
-            }
-        }
-        val voiceLabel = if (store.elevenKey.isNotBlank() && store.voiceId.isNotBlank()) "ELEVEN CONFIG" else "LOCAL VOICE"
-        indicators.addView(indicator("VOICE", voiceLabel, light),
-            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { setMargins(0, 0, px(5), 0) })
-        val localReady = LocalAi.hasModel(this)
-        val onlineReady = store.nvidiaApiKey.isNotBlank() || store.apiKey.isNotBlank()
-        val activeKeyMissing = if (store.aiProvider == "nvidia") store.nvidiaApiKey.isBlank()
-            else if (store.aiProvider == "anthropic") store.apiKey.isBlank() else !localReady && !onlineReady
-        val aiLabel = if (store.aiProvider == "local") {
-            if (localReady) "LOCAL READY" else if (onlineReady) "ONLINE BACKUP" else "MODEL NEEDED"
-        } else store.aiProvider.uppercase(Locale.ROOT)
-        indicators.addView(indicator("AI CORE", aiLabel, if (activeKeyMissing) Color.parseColor("#E5A33A") else light),
-            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { setMargins(0, 0, px(5), 0) })
-        val network = (getSystemService(CONNECTIVITY_SERVICE) as android.net.ConnectivityManager).activeNetwork != null
-        indicators.addView(indicator("NETWORK", if (network) "CONNECTED" else "OFFLINE",
-            if (network) light else Color.parseColor("#E5A33A")),
-            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        content.addView(indicators)
-
-        val intelligenceRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        val modelReady = LocalAi.hasModel(this)
-        val diagnosticsText = "AI  •  ${store.aiProvider.uppercase(Locale.ROOT)}\nOFFLINE MODEL  •  ${if (modelReady) "READY" else "NOT INSTALLED"}\nNETWORK  •  ${if (network) "CONNECTED" else "OFFLINE"}"
-        intelligenceRow.addView(panel("LEFT CONSOLE  /  DIAGNOSTICS", diagnosticsText), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { setMargins(0, 0, px(5), 0) })
-        val eventCard = panel("RIGHT CONSOLE  /  LIVE ACTIVITY", "QUANTUM CORE INITIALISED\nVOICE INTERFACE READY\nMEMORY CENTRE  •  ${store.memories().size} ENTRIES")
-        eventFeed = eventCard.getChildAt(1) as TextView
-        intelligenceRow.addView(eventCard, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        content.addView(intelligenceRow, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(0, 0, 0, px(9)) })
-
-        val weatherCard = panel("LIVE WEATHER  /  CENTURION", "Connecting to weather feed…")
-        weatherView = weatherCard.getChildAt(1) as TextView
-        content.addView(weatherCard, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-            .apply { setMargins(0, 0, 0, px(9)) })
-        val timeCard = panel("LOCAL TIME  /  AFRICA-JOHANNESBURG", "Loading local time…")
-        clockView = timeCard.getChildAt(1) as TextView
-        content.addView(timeCard, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-            .apply { setMargins(0, 0, 0, px(10)) })
-        clockTick.run()
+        val dark = Color.parseColor("#03070B")
+        status = TextView(this).apply { text = "● READY" }
+        caption = TextView(this); you = TextView(this); voiceStatus = TextView(this)
+        weatherView = TextView(this).apply { text = "Connecting…" }
+        clockView = TextView(this).apply { textSize = 16f; setTextColor(light); gravity = Gravity.CENTER }
         weatherView?.let { refreshWeather(it) }
-
-        voiceStatus = TextView(this).apply {
-            text = if (store.elevenKey.isBlank()) "VOICE SYSTEM  •  AUTO / LOCAL VOICE" else "VOICE SYSTEM  •  AUTO / ONLINE CONFIGURED"
-            setTextColor(gold); textSize = 9f; setPadding(px(3), px(4), px(3), 0)
+        clockTick.run()
+        hud = OrbView(this).apply {
+            contentDescription = "Talk to Jarvis"
+            setOnClickListener { wake?.hold(); micTapped() }
         }
-        content.addView(voiceStatus)
-        caption = TextView(this).apply { setTextColor(light); textSize = 15f; minLines = 2; setPadding(px(3), px(8), px(3), px(4)) }
-        you = TextView(this).apply { setTextColor(Color.parseColor("#C99A43")); textSize = 11f; setPadding(px(3), 0, px(3), px(7)) }
-        content.addView(caption); content.addView(you)
-
-        val row = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            background = GradientDrawable().apply {
-                setColor(Color.parseColor("#11100D")); setStroke(px(1), Color.parseColor("#70552A"))
-                cornerRadius = px(12).toFloat()
-            }
-            setPadding(px(8), px(2), px(5), px(2))
+        wake = WakeWord(this, { hud.mode == 0 && hasWindowFocus() }) { command ->
+            if (command.isBlank()) { wake?.hold(); micTapped() } else ask(command)
         }
-        val input = EditText(this).apply {
-            hint = "Talk to JARVIS or type a command…"; setHintTextColor(Color.parseColor("#8C7955"))
-            setTextColor(light); textSize = 14f; isSingleLine = true; imeOptions = EditorInfo.IME_ACTION_SEND
-            setBackgroundColor(Color.TRANSPARENT)
-            setOnEditorActionListener { v, actionId, _ ->
-                if (actionId == EditorInfo.IME_ACTION_SEND) { val t = v.text.toString(); v.text = ""; ask(t); true } else false
-            }
+        fun info(title: String, body: CharSequence) {
+            android.app.AlertDialog.Builder(this).setTitle(title).setMessage(body).setPositiveButton("Close", null).show()
         }
-        row.addView(input, LinearLayout.LayoutParams(0, px(54), 1f))
-        row.addView(Button(this).apply {
-            text = "◉"; textSize = 20f; setTextColor(light); setBackgroundColor(Color.parseColor("#38270D"))
-            contentDescription = "Activate microphone"; setOnClickListener { micTapped() }
-        }, LinearLayout.LayoutParams(px(54), px(48)))
-        content.addView(row)
-        content.addView(Button(this).apply {
-            text = "■  STOP AUDIO"; textSize = 9f; setTextColor(muted); setBackgroundColor(Color.TRANSPARENT)
-            setOnClickListener { Speaker.stop(); hud.mode = 0; status.text = "● READY" }
-        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, px(38)))
-
-        // Slim navigation rail and scrollable mobile dashboard.
-        val shell = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setBackgroundColor(Color.parseColor("#050709")) }
-        val rail = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-            setPadding(px(3), px(12), px(3), px(8))
-            background = GradientDrawable().apply { setColor(Color.parseColor("#090A0B")); setStroke(px(1), Color.parseColor("#382B17")) }
+        val menu = Button(this).apply { text = "☰"; textSize = 24f; setTextColor(gold); setBackgroundColor(Color.TRANSPARENT); contentDescription = "Menu" }
+        menu.setOnClickListener {
+            val prefs = getSharedPreferences("jarvis", MODE_PRIVATE)
+            val on = prefs.getBoolean("wake", true)
+            val items = linkedMapOf<String, () -> Unit>(
+                "Type a command" to {
+                    val field = EditText(this)
+                    android.app.AlertDialog.Builder(this).setTitle("Command").setView(field)
+                        .setPositiveButton("Send") { _, _ -> ask(field.text.toString()) }.setNegativeButton("Cancel", null).show()
+                },
+                (if (on) "Voice activation: ON" else "Voice activation: OFF") to {
+                    prefs.edit().putBoolean("wake", !on).apply()
+                    if (on) wake?.stop() else wake?.start()
+                },
+                "Weather" to { info("Weather", weatherView?.text ?: "") },
+                "Last reply" to { info("Last reply", caption.text) },
+                "Last reminder" to { info("Last reminder", prefs.getString("last_reminder", "None yet") ?: "") },
+                "Read messages" to { ask("read my messages") },
+                "My notes" to { ask("show my notes") },
+                "Navigate home" to { ask("navigate home") },
+                "Play music" to { ask("play music") },
+                "Stop audio" to { Speaker.stop(); hud.mode = 0 },
+                "Memory" to { openMemoryManager() },
+                "Settings" to { openSettings() },
+                "More controls" to { showControlMenu() }
+            )
+            val popup = android.widget.PopupMenu(this, menu)
+            items.keys.forEach { popup.menu.add(it) }
+            popup.setOnMenuItemClickListener { item -> items[item.title.toString()]?.invoke(); true }
+            popup.show()
         }
-        fun railAction(glyph: String, label: String, action: () -> Unit) {
-            rail.addView(Button(this).apply {
-                text = "$glyph\n$label"; textSize = 8f; isAllCaps = false
-                setTextColor(Color.parseColor("#E5BD70")); setBackgroundColor(Color.TRANSPARENT)
-                contentDescription = label; setOnClickListener { action() }
-            }, LinearLayout.LayoutParams(px(48), px(58)))
-        }
-        railAction("⌂", "HUB") { show("Quantum Core is online, sir.") }
-        railAction("◈", "MEM") { openMemoryManager() }
-        railAction("◉", "AI") { openModelManager() }
-        railAction("⚙", "SET") { openSettings() }
-        railAction("⋯", "MORE") { showControlMenu() }
-        shell.addView(rail, LinearLayout.LayoutParams(px(54), ViewGroup.LayoutParams.MATCH_PARENT))
-        val dashboardScroll = ScrollView(this).apply { isFillViewport = true; setBackgroundColor(Color.parseColor("#050709")); addView(content) }
-        shell.addView(dashboardScroll, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
+        val shell = android.widget.FrameLayout(this).apply { setBackgroundColor(dark); fitsSystemWindows = true }
+        shell.addView(hud, android.widget.FrameLayout.LayoutParams(-1, -1))
+        shell.addView(menu, android.widget.FrameLayout.LayoutParams(px(64), px(64), Gravity.TOP or Gravity.END))
+        shell.addView(clockView, android.widget.FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply { bottomMargin = px(28) })
         setContentView(shell)
 
         Speaker.onState = { on ->
@@ -233,11 +145,12 @@ class MainActivity : Activity() {
             this,
             { t -> runOnUiThread { ask(t) } },
             { on -> runOnUiThread { hud.mode = if (on) 1 else 0; status.text = if (on) "● LISTENING" else "● READY" } },
-            { msg -> runOnUiThread { show(msg) } }
+            { msg -> runOnUiThread { show(msg) } },
+            { runOnUiThread { openSpeechDialog() } }
         )
 
-        val h = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
-        val hello = if (h < 12) "Good morning" else if (h < 18) "Good afternoon" else "Good evening"
+        val hourNow = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+        val hello = if (hourNow < 12) "Good morning" else if (hourNow < 18) "Good afternoon" else "Good evening"
         show("$hello, ${store.name.ifBlank { "sir" }}. All systems are online. How may I help?")
     }
 
@@ -544,7 +457,14 @@ class MainActivity : Activity() {
             var result = "Weather feed unavailable\nCheck your internet connection"
             var connection: HttpURLConnection? = null
             try {
-                val endpoint = "https://api.open-meteo.com/v1/forecast?latitude=-25.8601&longitude=28.1878&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m&timezone=Africa%2FJohannesburg"
+                var lat = -25.8601
+                var lon = 28.1878
+                val area = store.area
+                if (area.isNotBlank()) {
+                    val geo = JSONObject(java.net.URL("https://geocoding-api.open-meteo.com/v1/search?count=1&name=" + java.net.URLEncoder.encode(area, "UTF-8")).readText())
+                    geo.optJSONArray("results")?.optJSONObject(0)?.let { lat = it.getDouble("latitude"); lon = it.getDouble("longitude") }
+                }
+                val endpoint = "https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m&timezone=auto"
                 connection = URL(endpoint).openConnection() as HttpURLConnection
                 connection.connectTimeout = 8000
                 connection.readTimeout = 8000
@@ -586,6 +506,21 @@ class MainActivity : Activity() {
         Speaker.say(text)
     }
 
+    private var wake: WakeWord? = null
+
+    override fun onPause() {
+        wake?.stop()
+        super.onPause()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (getSharedPreferences("jarvis", MODE_PRIVATE).getBoolean("wake", true)) wake?.start()
+        getSharedPreferences("jarvis", MODE_PRIVATE).getString("last_reminder", null)?.let {
+            window.decorView.findViewWithTag<TextView>("reminder")?.text = it
+        }
+    }
+
     private fun ask(t: String) {
         if (t.isBlank()) return
         you.text = "You: $t"
@@ -593,6 +528,19 @@ class MainActivity : Activity() {
         hud.mode = 3
         status.text = "● THINKING"
         brain.handle(t) { show(it) }
+    }
+
+    private val SPEECH_REQUEST = 7701
+
+    private fun openSpeechDialog() {
+        val intent = Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+            .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            .putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, "Speak to Jarvis")
+        try {
+            startActivityForResult(intent, SPEECH_REQUEST)
+        } catch (_: android.content.ActivityNotFoundException) {
+            show("This phone has no speech service, sir. Install or enable the Google app.")
+        }
     }
 
     private fun micTapped() {
@@ -676,6 +624,12 @@ class MainActivity : Activity() {
     @Deprecated("Deprecated in Android API; retained for this Activity-based app.")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == SPEECH_REQUEST) {
+            val heard = data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+            if (resultCode == RESULT_OK && !heard.isNullOrBlank()) ask(heard)
+            else show("I did not catch that, sir.")
+            return
+        }
         if (requestCode == MODEL_PICK_REQUEST && resultCode == RESULT_OK) {
             val uri = data?.data ?: return
             status.text = "● IMPORTING MODEL"
@@ -726,7 +680,7 @@ class MainActivity : Activity() {
                 Thread {
                     var failure: String? = null
                     val choices = try {
-                        val connection = (URL("https://api.elevenlabs.io/v2/voices?accent=british&gender=female&language=en&page_size=100&sort=name&sort_direction=asc")
+                        val connection = (URL("https://api.elevenlabs.io/v2/voices?accent=british&gender=male&language=en&page_size=100&sort=name&sort_direction=asc")
                             .openConnection() as HttpURLConnection).apply {
                             requestMethod = "GET"
                             connectTimeout = 12000

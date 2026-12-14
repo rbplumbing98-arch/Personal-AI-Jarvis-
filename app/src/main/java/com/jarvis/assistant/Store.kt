@@ -165,8 +165,8 @@ class Store(context: Context) {
         set(v) { sp.edit().putString("nvidia_model", v.trim().ifBlank { "meta/llama-3.3-70b-instruct" }).apply() }
 
     var anthropicModel: String
-        get() = sp.getString("anthropic_model", "claude-sonnet-4-5") ?: "claude-sonnet-4-5"
-        set(v) { sp.edit().putString("anthropic_model", v.trim().ifBlank { "claude-sonnet-4-5" }).apply() }
+        get() = sp.getString("anthropic_model", "claude-sonnet-5-5") ?: "claude-sonnet-5-5"
+        set(v) { sp.edit().putString("anthropic_model", v.trim().ifBlank { "claude-sonnet-5-5" }).apply() }
 
     var voiceId: String
         get() = sp.getString("voice_id", DEFAULT_VOICE)?.ifBlank { DEFAULT_VOICE } ?: DEFAULT_VOICE
@@ -337,6 +337,6 @@ class Store(context: Context) {
 
     companion object {
         private const val KEY_ALIAS = "jarvis_api_key_aes_gcm"
-        const val DEFAULT_VOICE = "gHuiaE9IqRmy6mCWKwS0"
+        const val DEFAULT_VOICE = "onwK4e9ZLuTAKqWbD1vW"
     }
 }

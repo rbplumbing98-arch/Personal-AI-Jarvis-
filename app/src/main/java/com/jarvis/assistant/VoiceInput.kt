@@ -13,7 +13,8 @@ class VoiceInput(
     private val ctx: Context,
     private val onText: (String) -> Unit,
     private val onListening: (Boolean) -> Unit,
-    private val onFail: (String) -> Unit
+    private val onFail: (String) -> Unit,
+    private val onFallback: (() -> Unit)? = null
 ) {
     private var rec: SpeechRecognizer? = null
 
@@ -40,6 +41,11 @@ class VoiceInput(
             }
             override fun onError(error: Int) {
                 onListening(false)
+                // Network, server and language errors: hand over to the phone's own speech dialog.
+                if (onFallback != null && error in listOf(1, 2, 4, 11, 12, 13)) {
+                    onFallback.invoke()
+                    return
+                }
                 onFail(
                     when (error) {
                         SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "I did not catch that, sir."
