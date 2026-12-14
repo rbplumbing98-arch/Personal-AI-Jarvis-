@@ -42,7 +42,7 @@ import kotlinx.coroutines.launch
 class MainActivity : Activity() {
     private lateinit var store: Store
     private lateinit var brain: Brain
-    private lateinit var hud: AureliaView
+    private lateinit var hud: OrbView
     private lateinit var status: TextView
     private lateinit var caption: TextView
     private lateinit var you: TextView
@@ -84,77 +84,58 @@ class MainActivity : Activity() {
         val gold = Color.parseColor("#D9A441")
         val light = Color.parseColor("#F5DDA5")
         val muted = Color.parseColor("#B9AE96")
-        val dark = Color.parseColor("#080705")
-        fun box(fill: String, line: String) = GradientDrawable().apply { setColor(Color.parseColor(fill)); setStroke(px(1), Color.parseColor(line)); cornerRadius = px(16).toFloat() }
-        fun label(t: String, size: Float, color: Int) = TextView(this).apply { text = t; textSize = size; setTextColor(color) }
-        fun button(t: String, fg: Int, bg: GradientDrawable?, action: () -> Unit) = Button(this).apply {
-            text = t; textSize = 14f; isAllCaps = false; setTextColor(fg); stateListAnimator = null
-            if (bg == null) setBackgroundColor(Color.TRANSPARENT) else background = bg
-            setOnClickListener { action() }
-        }
-        fun line(vararg views: View) = LinearLayout(this).apply {
-            views.forEachIndexed { n, v -> addView(v, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply { if (n > 0) marginStart = px(10) }) }
-        }
-        fun card(title: String, body: TextView) = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; background = box("#131009", "#8A6A2C"); setPadding(px(14), px(12), px(14), px(12))
-            addView(label(title, 12f, gold)); addView(body)
-        }
-        val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(px(18), px(12), px(18), px(8)) }
-        fun put(v: View, height: Int = ViewGroup.LayoutParams.WRAP_CONTENT) =
-            content.addView(v, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, height).apply { bottomMargin = px(12) })
-
-        val hourNow = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
-        val hello = if (hourNow < 12) "Good morning" else if (hourNow < 18) "Good afternoon" else "Good evening"
-        val brand = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        brand.addView(label("JARVIS", 22f, gold).apply { letterSpacing = 0.2f })
-        brand.addView(label("$hello, ${store.name.ifBlank { "sir" }}", 13f, muted))
-        status = label("● READY", 11f, gold)
-        val top = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-        top.addView(brand, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        top.addView(status)
-        top.addView(button("☰", gold, null) { showControlMenu() }.apply { textSize = 22f; contentDescription = "Menu" }, LinearLayout.LayoutParams(px(52), px(52)))
-        put(top)
-
-        hud = AureliaView(this)
-        weatherView = label("Connecting…", 14f, light)
-        clockView = label("Loading…", 14f, light)
-        put(line(card("Weather", weatherView!!), card("Time", clockView!!)))
-        val saved = getSharedPreferences("jarvis", MODE_PRIVATE).getString("last_reminder", null)
-        put(card("Last reminder set", label(saved ?: "None yet. Say: remind me at 4 to call.", 18f, light).apply { tag = "reminder" }))
-
-        caption = label("", 16f, light).apply { minLines = 2 }
-        you = label("", 12f, muted)
-        voiceStatus = label("", 11f, muted)
-        val reply = card("Last reply", caption)
-        reply.addView(you); reply.addView(voiceStatus)
-        reply.addView(button("■ Stop audio", gold, null) { Speaker.stop(); hud.mode = 0; status.text = "● READY" })
-        put(reply)
-        put(line(button("Read messages", gold, box("#131009", "#8A6A2C")) { ask("read my messages") },
-            button("My notes", gold, box("#131009", "#8A6A2C")) { ask("show my notes") }), px(54))
-        put(line(button("Navigate home", gold, box("#131009", "#8A6A2C")) { ask("navigate home") },
-            button("Play music", gold, box("#131009", "#8A6A2C")) { ask("play music") }), px(54))
+        val dark = Color.parseColor("#03070B")
+        status = TextView(this).apply { text = "● READY" }
+        caption = TextView(this); you = TextView(this); voiceStatus = TextView(this)
+        weatherView = TextView(this).apply { text = "Connecting…" }
+        clockView = TextView(this).apply { textSize = 16f; setTextColor(light); gravity = Gravity.CENTER }
         weatherView?.let { refreshWeather(it) }
         clockTick.run()
-
-        val input = EditText(this).apply {
-            hint = "Type a command…"; setHintTextColor(muted); setTextColor(light); textSize = 15f
-            isSingleLine = true; imeOptions = EditorInfo.IME_ACTION_SEND
-            background = box("#11100D", "#8A6A2C"); setPadding(px(14), 0, px(14), 0)
-            setOnEditorActionListener { v, actionId, _ ->
-                if (actionId == EditorInfo.IME_ACTION_SEND) { val t = v.text.toString(); v.text = ""; ask(t); true } else false
-            }
+        hud = OrbView(this).apply {
+            contentDescription = "Talk to Jarvis"
+            setOnClickListener { wake?.hold(); micTapped() }
         }
-        val talkRow = LinearLayout(this).apply { setPadding(px(18), px(4), px(18), px(8)) }
-        talkRow.addView(input, LinearLayout.LayoutParams(0, px(56), 1f))
-        talkRow.addView(button("Talk", dark, box("#E5B454", "#E5B454")) { micTapped() }, LinearLayout.LayoutParams(px(96), px(56)).apply { marginStart = px(10) })
-        val nav = line(button("Home", light, box("#38270D", "#38270D")) { show("At your service, sir.") },
-            button("Memory", muted, null) { openMemoryManager() }, button("Settings", muted, null) { openSettings() })
-        nav.setPadding(px(18), 0, px(18), px(8))
-
-        val shell = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(dark); fitsSystemWindows = true }
-        shell.addView(ScrollView(this).apply { addView(content) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
-        shell.addView(talkRow)
-        shell.addView(nav, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, px(60)))
+        wake = WakeWord(this, { hud.mode == 0 && hasWindowFocus() }) { command ->
+            if (command.isBlank()) { wake?.hold(); micTapped() } else ask(command)
+        }
+        fun info(title: String, body: CharSequence) {
+            android.app.AlertDialog.Builder(this).setTitle(title).setMessage(body).setPositiveButton("Close", null).show()
+        }
+        val menu = Button(this).apply { text = "☰"; textSize = 24f; setTextColor(gold); setBackgroundColor(Color.TRANSPARENT); contentDescription = "Menu" }
+        menu.setOnClickListener {
+            val prefs = getSharedPreferences("jarvis", MODE_PRIVATE)
+            val on = prefs.getBoolean("wake", true)
+            val items = linkedMapOf<String, () -> Unit>(
+                "Type a command" to {
+                    val field = EditText(this)
+                    android.app.AlertDialog.Builder(this).setTitle("Command").setView(field)
+                        .setPositiveButton("Send") { _, _ -> ask(field.text.toString()) }.setNegativeButton("Cancel", null).show()
+                },
+                (if (on) "Voice activation: ON" else "Voice activation: OFF") to {
+                    prefs.edit().putBoolean("wake", !on).apply()
+                    if (on) wake?.stop() else wake?.start()
+                },
+                "Weather" to { info("Weather", weatherView?.text ?: "") },
+                "Last reply" to { info("Last reply", caption.text) },
+                "Last reminder" to { info("Last reminder", prefs.getString("last_reminder", "None yet") ?: "") },
+                "Read messages" to { ask("read my messages") },
+                "My notes" to { ask("show my notes") },
+                "Navigate home" to { ask("navigate home") },
+                "Play music" to { ask("play music") },
+                "Stop audio" to { Speaker.stop(); hud.mode = 0 },
+                "Memory" to { openMemoryManager() },
+                "Settings" to { openSettings() },
+                "More controls" to { showControlMenu() }
+            )
+            val popup = android.widget.PopupMenu(this, menu)
+            items.keys.forEach { popup.menu.add(it) }
+            popup.setOnMenuItemClickListener { item -> items[item.title.toString()]?.invoke(); true }
+            popup.show()
+        }
+        val shell = android.widget.FrameLayout(this).apply { setBackgroundColor(dark); fitsSystemWindows = true }
+        shell.addView(hud, android.widget.FrameLayout.LayoutParams(-1, -1))
+        shell.addView(menu, android.widget.FrameLayout.LayoutParams(px(64), px(64), Gravity.TOP or Gravity.END))
+        shell.addView(clockView, android.widget.FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply { bottomMargin = px(28) })
         setContentView(shell)
 
         Speaker.onState = { on ->
@@ -523,8 +504,16 @@ class MainActivity : Activity() {
         Speaker.say(text)
     }
 
+    private var wake: WakeWord? = null
+
+    override fun onPause() {
+        wake?.stop()
+        super.onPause()
+    }
+
     override fun onResume() {
         super.onResume()
+        if (getSharedPreferences("jarvis", MODE_PRIVATE).getBoolean("wake", true)) wake?.start()
         getSharedPreferences("jarvis", MODE_PRIVATE).getString("last_reminder", null)?.let {
             window.decorView.findViewWithTag<TextView>("reminder")?.text = it
         }
