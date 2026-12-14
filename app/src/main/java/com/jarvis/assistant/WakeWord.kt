@@ -68,3 +68,4 @@ class WakeWord(private val ctx: Context, private val canListen: () -> Boolean, p
     override fun onPartialResults(partialResults: Bundle?) {}
     override fun onEvent(eventType: Int, params: Bundle?) {}
 }
+
