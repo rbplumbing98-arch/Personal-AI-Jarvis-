@@ -149,6 +149,8 @@ class MainActivity : Activity() {
             { runOnUiThread { openSpeechDialog() } }
         )
 
+        val hourNow = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+        val hello = if (hourNow < 12) "Good morning" else if (hourNow < 18) "Good afternoon" else "Good evening"
         show("$hello, ${store.name.ifBlank { "sir" }}. All systems are online. How may I help?")
     }
 
