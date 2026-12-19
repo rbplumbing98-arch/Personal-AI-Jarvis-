@@ -61,7 +61,7 @@ class Brain(context: Context, private val store: Store) {
             store.saveMemory(null, "Personal", it.groupValues[1])
             return reply("Understood, sir. I have saved that to your Memory Centre: ${it.groupValues[1]}.")
         }
-        Regex("^(?:when i say|teach you)\\s*[\"']?(.+?)[\"']?,?\\s+(?:you |then )?(?:say|reply|respond)\\s+[\"']?(.+?)[\"']?$").find(l)?.let {
+        Regex("^(?:when i say|teach you)\\s*[\\"']?(.+?)[\\"']?,?\\s+(?:you |then )?(?:say|reply|respond)\\s+[\\"']?(.+?)[\\"']?$").find(l)?.let {
             store.setSkill(it.groupValues[1], it.groupValues[2])
             return reply("Learned, sir. When you say ${it.groupValues[1]}, I will say ${it.groupValues[2]}.")
         }
@@ -186,14 +186,14 @@ class Brain(context: Context, private val store: Store) {
             var failure: String? = null
             var usedLocal = false
             var usedProvider = cloudProvider
-            // In the Qwen hybrid configuration, try the selected QwenCloud endpoint once,
-            // then move to the installed local Qwen model. Do not make the user wait through
-            // unrelated backup-provider timeouts before using the offline brain.
-            val providerOrder = if (selected == "hybrid" && localReady) listOf(cloudProvider)
-                else ProviderRouting.candidates(selected, store.onlineProvider)
+            // Hybrid mode now follows the same tested provider order as the routing policy:
+            // QwenCloud first, then configured NVIDIA/Anthropic backups, then local Qwen.
+            // Providers without saved credentials are skipped, so no extra network call is made.
+            val providerOrder = ProviderRouting.candidates(selected, store.onlineProvider)
             for (provider in providerOrder) {
                 if (answer != null) break
                 if (!hasKey(provider)) continue
+                stage("● CONTACTING " + provider.uppercase(Locale.ROOT))
                 try {
                     answer = when (provider) {
                         "qwen" -> callQwen(q)
