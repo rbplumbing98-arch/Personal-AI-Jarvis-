@@ -190,15 +190,23 @@ class Brain(context: Context, private val store: Store) {
             // QwenCloud first, then configured NVIDIA/Anthropic backups, then local Qwen.
             // Providers without saved credentials are skipped, so no extra network call is made.
             val providerOrder = ProviderRouting.candidates(selected, store.onlineProvider)
+            // Bound total cloud waiting time in adaptive hybrid mode. A failed or unreachable
+            // provider must not hold the user for three full socket timeouts before local fallback.
+            val hybridCloudDeadline = if (selected == "hybrid") System.nanoTime() + 12_000_000_000L else Long.MAX_VALUE
             for (provider in providerOrder) {
                 if (answer != null) break
                 if (!hasKey(provider)) continue
+                val remainingMs = if (selected == "hybrid")
+                    ((hybridCloudDeadline - System.nanoTime()) / 1_000_000L).coerceAtLeast(0L)
+                else 22_000L
+                if (remainingMs <= 0L) break
+                val timeoutMs = if (selected == "hybrid") minOf(7_000L, remainingMs).toInt() else 22_000
                 stage("● CONTACTING " + provider.uppercase(Locale.ROOT))
                 try {
                     answer = when (provider) {
-                        "qwen" -> callQwen(q)
-                        "nvidia" -> callNvidia(q)
-                        else -> callClaude(q)
+                        "qwen" -> callQwen(q, timeoutMs)
+                        "nvidia" -> callNvidia(q, timeoutMs)
+                        else -> callClaude(q, timeoutMs)
                     }
                     usedProvider = provider
                 } catch (e: Exception) {
@@ -293,7 +301,7 @@ class Brain(context: Context, private val store: Store) {
         }
     }
 
-    private fun callClaude(q: String): String {
+    private fun callClaude(q: String, timeoutMs: Int = 20000): String {
         val who = store.name.ifBlank { "sir" }
         val system = "You are JARVIS, a calm, dry, refined British AI butler. Address the user as $who now and then. " +
             "Reply naturally and accurately in concise spoken language; use more detail when the user asks. " +
@@ -307,8 +315,8 @@ class Brain(context: Context, private val store: Store) {
         val c = URL("https://api.anthropic.com/v1/messages").openConnection() as HttpURLConnection
         try {
             c.requestMethod = "POST"
-            c.connectTimeout = 7000
-            c.readTimeout = 20000
+            c.connectTimeout = minOf(7000, timeoutMs)
+            c.readTimeout = timeoutMs
             c.doOutput = true
             c.setRequestProperty("content-type", "application/json")
             c.setRequestProperty("x-api-key", store.apiKey)
@@ -349,7 +357,7 @@ class Brain(context: Context, private val store: Store) {
         }
     }
 
-    private fun callNvidia(q: String): String {
+    private fun callNvidia(q: String, timeoutMs: Int = 22000): String {
         val who = store.name.ifBlank { "sir" }
         val system = "You are JARVIS, a calm, dry, refined British AI butler. Address the user as $who now and then. " +
             "Reply naturally and accurately in concise spoken language; use more detail when the user asks. " +
@@ -359,7 +367,7 @@ class Brain(context: Context, private val store: Store) {
             .put("messages", JSONArray().put(JSONObject().put("role", "system").put("content", system)).put(JSONObject().put("role", "user").put("content", q)))
         val c = URL("https://integrate.api.nvidia.com/v1/chat/completions").openConnection() as HttpURLConnection
         try {
-            c.requestMethod = "POST"; c.connectTimeout = 7000; c.readTimeout = 22000; c.doOutput = true
+            c.requestMethod = "POST"; c.connectTimeout = minOf(7000, timeoutMs); c.readTimeout = timeoutMs; c.doOutput = true
             c.setRequestProperty("content-type", "application/json")
             c.setRequestProperty("Authorization", "Bearer ${store.nvidiaApiKey}")
             c.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
@@ -386,7 +394,7 @@ class Brain(context: Context, private val store: Store) {
     }
 
     /** QwenCloud OpenAI-compatible chat completions. */
-    private fun callQwen(q: String): String {
+    private fun callQwen(q: String, timeoutMs: Int = 22000): String {
         val who = store.name.ifBlank { "sir" }
         val system = "You are JARVIS, a calm, refined British AI butler. Address the user as $who naturally. " +
             "Reply accurately in clear spoken language. User area: ${store.area.ifBlank { "unknown" }}. " +
@@ -405,8 +413,8 @@ class Brain(context: Context, private val store: Store) {
         val c = URL(endpoint).openConnection() as HttpURLConnection
         try {
             c.requestMethod = "POST"
-            c.connectTimeout = 7000
-            c.readTimeout = 22000
+            c.connectTimeout = minOf(7000, timeoutMs)
+            c.readTimeout = timeoutMs
             c.doOutput = true
             c.setRequestProperty("Content-Type", "application/json")
             c.setRequestProperty("Authorization", "Bearer " + store.qwenApiKey)
