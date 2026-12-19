@@ -61,7 +61,7 @@ class Brain(context: Context, private val store: Store) {
             store.saveMemory(null, "Personal", it.groupValues[1])
             return reply("Understood, sir. I have saved that to your Memory Centre: ${it.groupValues[1]}.")
         }
-        Regex("^(?:when i say|teach you)\\s*[\\"']?(.+?)[\\"']?,?\\s+(?:you |then )?(?:say|reply|respond)\\s+[\\"']?(.+?)[\\"']?$").find(l)?.let {
+        Regex("^(?:when i say|teach you)\\s*[\"']?(.+?)[\"']?,?\\s+(?:you |then )?(?:say|reply|respond)\\s+[\"']?(.+?)[\"']?$").find(l)?.let {
             store.setSkill(it.groupValues[1], it.groupValues[2])
             return reply("Learned, sir. When you say ${it.groupValues[1]}, I will say ${it.groupValues[2]}.")
         }
