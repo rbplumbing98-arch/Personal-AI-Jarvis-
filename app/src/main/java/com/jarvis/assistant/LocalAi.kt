@@ -52,15 +52,20 @@ object LocalAi {
         return File(dir, MODEL_FILE_NAME)
     }
 
-    fun hasModel(context: Context): Boolean {
+    fun modelStatus(context: Context): String {
         val file = modelFile(context)
-        if (!file.isFile || file.length() < 1_500_000_000L) return false
-        if (downloadIncomplete(context)) return false
-        return try {
+        if (!file.isFile) return "FILE MISSING"
+        val size = file.length()
+        if (downloadIncomplete(context)) return "DOWNLOAD INCOMPLETE • ${size / 1_000_000} MB"
+        if (size < 1_500_000_000L) return "FILE TOO SMALL • ${size / 1_000_000} MB"
+        val valid = try {
             val magic = ByteArray(4)
             file.inputStream().use { it.read(magic) == 4 && String(magic, Charsets.US_ASCII) == "GGUF" }
         } catch (_: Exception) { false }
+        return if (valid) "GGUF VERIFIED • ${size / 1_000_000} MB" else "INVALID GGUF HEADER"
     }
+
+    fun hasModel(context: Context): Boolean = modelStatus(context).startsWith("GGUF VERIFIED")
 
     fun startDownload(context: Context): Long {
         val request = DownloadManager.Request(Uri.parse(MODEL_URL))
