@@ -7,6 +7,8 @@ import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
+import android.util.Log
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
@@ -20,6 +22,11 @@ class Brain(context: Context, private val store: Store) {
     private class ProviderFailure(val userMessage: String) : Exception(userMessage)
     private val ctx = context.applicationContext
     private val main = Handler(Looper.getMainLooper())
+    private val requestSequence = java.util.concurrent.atomic.AtomicLong(0L)
+    private fun metric(requestId: Long, event: String, startedAt: Long, detail: String = "") {
+        val elapsed = SystemClock.elapsedRealtime() - startedAt
+        Log.i("JarvisPerf", "request=$requestId event=$event elapsed_ms=$elapsed${if (detail.isBlank()) "" else " detail=$detail"}")
+    }
 
     /** Optional UI hook so the screen can show what the brain is doing instead of a bare "thinking". */
     var onStage: ((String) -> Unit)? = null
@@ -146,10 +153,14 @@ class Brain(context: Context, private val store: Store) {
     }
 
     private fun ask(q: String, reply: (String) -> Unit) {
+        val requestId = requestSequence.incrementAndGet()
+        val requestStartedAt = SystemClock.elapsedRealtime()
+        metric(requestId, "request_start", requestStartedAt)
         val cacheSeed = q.lowercase(Locale.ROOT).replace(Regex("[^a-z0-9 ]"), "").trim() +
             "|" + memoryContext().hashCode() + "|" + store.conversation().hashCode()
         val key = cacheSeed.hashCode().toString()
         store.cached(key)?.let { cached ->
+            metric(requestId, "cache_hit", requestStartedAt)
             store.rememberTurn("user", q)
             store.rememberTurn("assistant", cached)
             return reply(cached)
@@ -166,10 +177,12 @@ class Brain(context: Context, private val store: Store) {
         }
 
         if (ProviderRouting.shouldPreferLocal(selected, localReady)) {
+            metric(requestId, "route_local", requestStartedAt, "provider=$selected")
             runLocal(q, key, reply)
             return
         }
         if (!online() && localReady) {
+            metric(requestId, "route_local_offline", requestStartedAt)
             runLocal(q, key, reply)
             return
         }
@@ -180,6 +193,7 @@ class Brain(context: Context, private val store: Store) {
             return reply("No AI provider is configured. Add a QwenCloud API key in Settings or install the offline Qwen2.5 3B model in MODELS.")
         }
 
+        metric(requestId, "route_cloud", requestStartedAt, "provider=$cloudProvider")
         stage("● CONTACTING " + cloudProvider.uppercase(Locale.ROOT))
         Thread {
             var answer: String? = null
@@ -195,13 +209,16 @@ class Brain(context: Context, private val store: Store) {
                 if (answer != null) break
                 if (!hasKey(provider)) continue
                 try {
+                    val providerStartedAt = SystemClock.elapsedRealtime()
                     answer = when (provider) {
                         "qwen" -> callQwen(q)
                         "nvidia" -> callNvidia(q)
                         else -> callClaude(q)
                     }
                     usedProvider = provider
+                    metric(requestId, "provider_success", providerStartedAt, "provider=$provider")
                 } catch (e: Exception) {
+                    metric(requestId, "provider_failure", requestStartedAt, "provider=$provider type=${e.javaClass.simpleName}")
                     failure = listOfNotNull(failure, e.message ?: "$provider request failed").joinToString(" | ")
                 }
             }
@@ -209,9 +226,12 @@ class Brain(context: Context, private val store: Store) {
             if (answer == null && localReady) {
                 stage("● SWITCHING TO OFFLINE BRAIN")
                 try {
+                    val localStartedAt = SystemClock.elapsedRealtime()
                     answer = kotlinx.coroutines.runBlocking { LocalAi.answer(ctx, q, localSystemPrompt()) }
+                    metric(requestId, "local_fallback_success", localStartedAt)
                     usedLocal = true
                 } catch (e: Exception) {
+                    metric(requestId, "local_fallback_failure", requestStartedAt, "type=${e.javaClass.simpleName}")
                     failure = listOfNotNull(failure, "Offline fallback: " + (e.message ?: "model error")).joinToString(" | ")
                 }
             }
@@ -227,8 +247,10 @@ class Brain(context: Context, private val store: Store) {
                         usedProvider != cloudProvider -> "Switched to the backup online provider. "
                         else -> ""
                     }
+                    metric(requestId, "request_complete", requestStartedAt, if (usedLocal) "source=local" else "source=$usedProvider")
                     reply(prefix + finalAnswer)
                 } else {
+                    metric(requestId, "request_failed", requestStartedAt)
                     reply(failure ?: "The AI service did not return a response. Configure an online provider or install the offline Qwen model in MODELS.")
                 }
             }
@@ -270,6 +292,8 @@ class Brain(context: Context, private val store: Store) {
     }
 
     private fun runLocal(q: String, key: String, reply: (String) -> Unit) {
+        val requestId = requestSequence.get()
+        val localStartedAt = SystemClock.elapsedRealtime()
         val finished = java.util.concurrent.atomic.AtomicBoolean(false)
         val firstLoad = !LocalAi.isLoaded()
         // Loading a 3B model from storage can take a while the first time; later answers are quicker.
@@ -286,6 +310,7 @@ class Brain(context: Context, private val store: Store) {
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
             try {
                 val answer = LocalAi.answer(ctx, q, localSystemPrompt())
+                metric(requestId, "local_complete", localStartedAt, if (firstLoad) "load=cold" else "load=warm")
                 if (finished.compareAndSet(false, true)) {
                     main.removeCallbacks(watchdog)
                     store.cachePut(key, answer)
@@ -294,6 +319,7 @@ class Brain(context: Context, private val store: Store) {
                     main.post { reply(answer) }
                 }
             } catch (e: Throwable) {
+                metric(requestId, "local_error", localStartedAt, "type=${e.javaClass.simpleName}")
                 if (finished.compareAndSet(false, true)) {
                     main.removeCallbacks(watchdog)
                     main.post { reply("I could not run the offline brain: " + (e.message ?: "model error") + ". Open MODELS to check the model, sir.") }
