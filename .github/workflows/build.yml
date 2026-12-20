@@ -1,7 +1,7 @@
 name: Build and release JARVIS Android APK
 on:
   push:
-    branches: [main]
+    branches: [main, jarvis-ultron-2.0]
   workflow_dispatch:
   pull_request:
     branches: [main]
@@ -73,12 +73,12 @@ jobs:
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: jarvis-${{ steps.signing.outputs.ready == 'true' && 'release' || 'debug' }}-${{ github.run_number }}
+          name: jarvis-${{ steps.signing.outputs.ready == 'true' && github.event_name != 'pull_request' && 'release' || 'debug' }}-${{ github.run_number }}
           path: app/build/outputs/apk/final/jarvis.apk
           if-no-files-found: error
           retention-days: 30
       - name: Publish stable signed JARVIS APK
-        if: github.event_name != 'pull_request' && steps.signing.outputs.ready == 'true'
+        if: github.event_name != 'pull_request' && steps.signing.outputs.ready == 'true' && github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: jarvis-build-${{ github.run_number }}

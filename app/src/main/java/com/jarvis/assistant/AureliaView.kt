@@ -22,6 +22,8 @@ class AureliaView(context: Context) : View(context) {
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val gold = Color.rgb(229, 177, 76)
     private val pale = Color.rgb(255, 225, 164)
+    private val cyan = Color.rgb(78, 220, 236)
+    private val alert = Color.rgb(224, 82, 82)
     private fun dp(v: Float) = v * resources.displayMetrics.density
 
     override fun onDraw(canvas: Canvas) {
@@ -40,9 +42,9 @@ class AureliaView(context: Context) : View(context) {
         fill.shader = null
 
         // Fine concentric rings keep the centre calm and uncluttered.
-        line.color = gold; line.alpha = 75; line.strokeWidth = dp(1f)
+        line.color = cyan; line.alpha = 95; line.strokeWidth = dp(1f)
         canvas.drawCircle(cx, cy, radius * 1.65f, line)
-        line.alpha = 120
+        line.color = gold; line.alpha = 150
         canvas.drawCircle(cx, cy, radius * 1.34f, line)
 
         // Flowing audio waveform.
@@ -57,7 +59,7 @@ class AureliaView(context: Context) : View(context) {
                 val y = cy + wave * amp * envelope
                 if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
             }
-            line.color = if (layer == 0) pale else gold
+            line.color = if (layer == 0) pale else if (layer == 1) cyan else gold
             line.alpha = if (layer == 0) 220 else 95 - layer * 20
             line.strokeWidth = dp(if (layer == 0) 1.8f else 1f)
             canvas.drawPath(path, line)
@@ -65,13 +67,13 @@ class AureliaView(context: Context) : View(context) {
 
         // Soft central voice control motif.
         fill.shader = RadialGradient(cx, cy, radius,
-            intArrayOf(0xFF4B3518.toInt(), 0xFF1B140A.toInt(), 0xFF080706.toInt()),
+            intArrayOf(0xFF16424A.toInt(), 0xFF302313.toInt(), 0xFF080B0D.toInt()),
             null, Shader.TileMode.CLAMP)
         canvas.drawCircle(cx, cy, radius * .78f, fill)
         fill.shader = null
         line.color = pale; line.alpha = 230; line.strokeWidth = dp(1.7f)
         canvas.drawCircle(cx, cy, radius * .78f, line)
-        line.color = gold; line.alpha = 190; line.strokeWidth = dp(2f)
+        line.color = cyan; line.alpha = 210; line.strokeWidth = dp(2f)
         canvas.drawCircle(cx, cy, radius * .94f, line)
 
         // Minimal microphone glyph.

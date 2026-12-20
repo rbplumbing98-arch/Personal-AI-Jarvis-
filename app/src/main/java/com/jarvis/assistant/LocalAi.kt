@@ -2,6 +2,8 @@ package com.jarvis.assistant
 
 import android.app.DownloadManager
 import android.content.Context
+import android.os.SystemClock
+import android.util.Log
 import android.net.Uri
 import dev.ffmpegkit.llama.Llama
 import dev.ffmpegkit.llama.LlamaConfig
@@ -17,6 +19,10 @@ object LocalAi {
     private const val MODEL_URL = "https://huggingface.co/Qwen/Qwen2.5-3B-Instruct-GGUF/resolve/main/qwen2.5-3b-instruct-q4_k_m.gguf?download=true"
     private val mutex = Mutex()
     private var loadedModel: LlamaModel? = null
+    @Volatile private var lastModelLoadMs: Long = 0L
+    @Volatile private var lastInferenceMs: Long = 0L
+
+    fun performanceSnapshot(): Pair<Long, Long> = lastModelLoadMs to lastInferenceMs
 
     private const val PREFS = "jarvis_local_model"
     private const val KEY_DOWNLOAD_ID = "download_id"
@@ -46,15 +52,20 @@ object LocalAi {
         return File(dir, MODEL_FILE_NAME)
     }
 
-    fun hasModel(context: Context): Boolean {
+    fun modelStatus(context: Context): String {
         val file = modelFile(context)
-        if (!file.isFile || file.length() < 1_500_000_000L) return false
-        if (downloadIncomplete(context)) return false
-        return try {
+        if (!file.isFile) return "FILE MISSING"
+        val size = file.length()
+        if (downloadIncomplete(context)) return "DOWNLOAD INCOMPLETE • ${size / 1_000_000} MB"
+        if (size < 1_500_000_000L) return "FILE TOO SMALL • ${size / 1_000_000} MB"
+        val valid = try {
             val magic = ByteArray(4)
             file.inputStream().use { it.read(magic) == 4 && String(magic, Charsets.US_ASCII) == "GGUF" }
         } catch (_: Exception) { false }
+        return if (valid) "GGUF VERIFIED • ${size / 1_000_000} MB" else "INVALID GGUF HEADER"
     }
+
+    fun hasModel(context: Context): Boolean = modelStatus(context).startsWith("GGUF VERIFIED")
 
     fun startDownload(context: Context): Long {
         val request = DownloadManager.Request(Uri.parse(MODEL_URL))
@@ -83,8 +94,18 @@ object LocalAi {
             if (!valid || partial.length() < 1_500_000_000L) {
                 throw IllegalArgumentException("This is not a complete GGUF language model.")
             }
-            if (target.exists()) target.delete()
-            if (!partial.renameTo(target)) throw IllegalStateException("Could not save the model.")
+            // Preserve a working model until the replacement has been moved into place.
+            val backup = File(target.parentFile, MODEL_FILE_NAME + ".backup")
+            if (backup.exists()) backup.delete()
+            val hadTarget = target.exists()
+            if (hadTarget && !target.renameTo(backup)) {
+                throw IllegalStateException("Could not protect the existing model before replacement.")
+            }
+            if (!partial.renameTo(target)) {
+                if (hadTarget) backup.renameTo(target)
+                throw IllegalStateException("Could not save the imported model. The previous model was preserved.")
+            }
+            backup.delete()
             clearDownloadId(context)
         } catch (e: Exception) {
             partial.delete()
@@ -95,18 +116,39 @@ object LocalAi {
     suspend fun answer(context: Context, prompt: String, systemPrompt: String): String = mutex.withLock {
         val file = modelFile(context)
         if (!hasModel(context)) throw IllegalStateException("No offline model is installed. Open MODELS to download or import one.")
-        val model = loadedModel ?: Llama.loadModel(
-            modelPath = file.absolutePath,
-            config = LlamaConfig(
-                // A smaller context reduces KV-cache memory on Android while retaining enough
-                // room for the compact JARVIS system prompt and a normal user question.
-                contextSize = 1536,
-                threads = minOf(4, Runtime.getRuntime().availableProcessors().coerceAtLeast(2)),
-                gpuLayers = 0
-            )
-        ).also { loadedModel = it }
-        Llama.complete(model, prompt, systemPrompt = systemPrompt, maxTokens = 144)
+        val model = loadedModel ?: run {
+            val loadStarted = SystemClock.elapsedRealtime()
+            Log.i("JarvisPerf", "event=model_load_start file_bytes=${file.length()}")
+            Llama.loadModel(
+                modelPath = file.absolutePath,
+                config = LlamaConfig(
+                    // Keep the memory-conscious context until device benchmarks justify changing it.
+                    contextSize = 1280,
+                    threads = minOf(4, Runtime.getRuntime().availableProcessors().coerceAtLeast(2)),
+                    gpuLayers = 0
+                )
+            ).also {
+                loadedModel = it
+                lastModelLoadMs = SystemClock.elapsedRealtime() - loadStarted
+                Log.i("JarvisPerf", "event=model_load_complete elapsed_ms=$lastModelLoadMs")
+            }
+        }
+        val inferenceStarted = SystemClock.elapsedRealtime()
+        val answer = Llama.complete(model, prompt, systemPrompt = systemPrompt, maxTokens = 96)
             .text.trim().ifBlank { "The offline model returned an empty answer." }
+        lastInferenceMs = SystemClock.elapsedRealtime() - inferenceStarted
+        Log.i("JarvisPerf", "event=inference_complete elapsed_ms=$lastInferenceMs")
+        answer
+    }
+
+    /** Release native memory after a failed inference so the next request can reload cleanly. */
+    suspend fun releaseAfterFailure() = mutex.withLock {
+        loadedModel?.let { model ->
+            try { Llama.releaseModel(model) } catch (e: Exception) {
+                Log.w("JarvisPerf", "event=model_release_failure type=${e.javaClass.simpleName}")
+            }
+        }
+        loadedModel = null
     }
 
     suspend fun removeModel(context: Context) = mutex.withLock {

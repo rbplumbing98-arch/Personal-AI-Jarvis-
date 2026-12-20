@@ -82,6 +82,8 @@ class MainActivity : Activity() {
         Speaker.init(this)
 
         val gold = Color.parseColor("#D9A441")
+        val cyan = Color.parseColor("#55DCEB")
+        val alertRed = Color.parseColor("#E05252")
         val light = Color.parseColor("#F5DDA5")
         val muted = Color.parseColor("#B9AE96")
         val content = LinearLayout(this).apply {
@@ -91,8 +93,8 @@ class MainActivity : Activity() {
         }
         val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, 0, 0, px(8)) }
         val brand = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        brand.addView(TextView(this).apply { text = "J.A.R.V.I.S."; setTextColor(light); textSize = 21f; letterSpacing = 0.16f; typeface = android.graphics.Typeface.create("sans-serif-light", android.graphics.Typeface.NORMAL) })
-        brand.addView(TextView(this).apply { text = "AURELIA  •  PERSONAL AI"; setTextColor(gold); textSize = 8f; letterSpacing = 0.18f })
+        brand.addView(TextView(this).apply { text = "JARVIS  ×  ULTRON"; setTextColor(light); textSize = 19f; letterSpacing = 0.16f; typeface = android.graphics.Typeface.create("sans-serif-light", android.graphics.Typeface.NORMAL) })
+        brand.addView(TextView(this).apply { text = "FUSION COMMAND  •  PERSONAL AI"; setTextColor(cyan); textSize = 8f; letterSpacing = 0.18f })
         top.addView(brand, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         status = TextView(this).apply { text = "● READY"; setTextColor(gold); textSize = 10f; gravity = Gravity.CENTER_VERTICAL }
         top.addView(status)
@@ -106,8 +108,8 @@ class MainActivity : Activity() {
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, px(1)))
 
         val hubLabel = TextView(this).apply {
-            text = "VOICE INTERFACE  /  INTELLIGENCE SYSTEM"
-            setTextColor(gold); textSize = 10f; letterSpacing = 0.24f
+            text = "FUSION COMMAND  /  QUANTUM INTELLIGENCE SYSTEM"
+            setTextColor(cyan); textSize = 10f; letterSpacing = 0.24f
             gravity = Gravity.CENTER; setPadding(0, px(12), 0, 0)
         }
         content.addView(hubLabel)
@@ -115,7 +117,7 @@ class MainActivity : Activity() {
         content.addView(hud, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, px(310))
             .apply { setMargins(0, px(2), 0, 0) })
         content.addView(TextView(this).apply {
-            text = "AURELIA  •  ALWAYS READY"; setTextColor(light); textSize = 9f
+            text = "${if (store.personality == "ultron") "ULTRON" else "JARVIS"}  •  FUSION CORE READY"; setTextColor(light); textSize = 9f
             letterSpacing = 0.2f; gravity = Gravity.CENTER; setPadding(0, 0, 0, px(8))
         })
 
@@ -124,7 +126,7 @@ class MainActivity : Activity() {
             text = "$label\n$value"; textSize = 8f; gravity = Gravity.CENTER
             setTextColor(color); setPadding(px(5), px(7), px(5), px(7))
             background = GradientDrawable().apply {
-                setColor(Color.parseColor("#15110B")); setStroke(px(1), Color.parseColor("#80602D"))
+                setColor(Color.parseColor("#10191B")); setStroke(px(1), if (label == "AI CORE") cyan else Color.parseColor("#80602D"))
                 cornerRadius = px(8).toFloat()
             }
         }
@@ -148,18 +150,19 @@ class MainActivity : Activity() {
 
         val intelligenceRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         val modelReady = LocalAi.hasModel(this)
-        val diagnosticsText = "AI  •  ${store.aiProvider.uppercase(Locale.ROOT)}\nOFFLINE MODEL  •  ${if (modelReady) "READY" else "NOT INSTALLED"}\nNETWORK  •  ${if (network) "CONNECTED" else "OFFLINE"}"
-        intelligenceRow.addView(panel("LEFT CONSOLE  /  DIAGNOSTICS", diagnosticsText), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { setMargins(0, 0, px(5), 0) })
-        val eventCard = panel("RIGHT CONSOLE  /  LIVE ACTIVITY", "QUANTUM CORE INITIALISED\nVOICE INTERFACE READY\nMEMORY CENTRE  •  ${store.memories().size} ENTRIES")
+        val modelStatus = LocalAi.modelStatus(this)
+        val diagnosticsText = "AI  •  ${store.aiProvider.uppercase(Locale.ROOT)}\nOFFLINE MODEL  •  $modelStatus\nNETWORK  •  ${if (network) "CONNECTED" else "OFFLINE"}"
+        intelligenceRow.addView(panel("FUSION CORE  /  DIAGNOSTICS", diagnosticsText), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { setMargins(0, 0, px(5), 0) })
+        val eventCard = panel("ULTRON SYSTEMS  /  LIVE ACTIVITY", "QUANTUM CORE INITIALISED\nVOICE INTERFACE READY\nMEMORY CENTRE  •  ${store.memories().size} ENTRIES")
         eventFeed = eventCard.getChildAt(1) as TextView
         intelligenceRow.addView(eventCard, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         content.addView(intelligenceRow, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(0, 0, 0, px(9)) })
 
-        val weatherCard = panel("LIVE WEATHER  /  CENTURION", "Connecting to weather feed…")
+        val weatherCard = panel("ENVIRONMENT  /  LIVE WEATHER • CENTURION", "Connecting to weather feed…")
         weatherView = weatherCard.getChildAt(1) as TextView
         content.addView(weatherCard, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             .apply { setMargins(0, 0, 0, px(9)) })
-        val timeCard = panel("LOCAL TIME  /  AFRICA-JOHANNESBURG", "Loading local time…")
+        val timeCard = panel("COMMAND CLOCK  /  AFRICA-JOHANNESBURG", "Loading local time…")
         clockView = timeCard.getChildAt(1) as TextView
         content.addView(timeCard, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             .apply { setMargins(0, 0, 0, px(10)) })
@@ -184,7 +187,7 @@ class MainActivity : Activity() {
             setPadding(px(8), px(2), px(5), px(2))
         }
         val input = EditText(this).apply {
-            hint = "Talk to JARVIS or type a command…"; setHintTextColor(Color.parseColor("#8C7955"))
+            hint = "Talk to JARVIS / ULTRON or type a command…"; setHintTextColor(Color.parseColor("#8C7955"))
             setTextColor(light); textSize = 14f; isSingleLine = true; imeOptions = EditorInfo.IME_ACTION_SEND
             setBackgroundColor(Color.TRANSPARENT)
             setOnEditorActionListener { v, actionId, _ ->
@@ -212,7 +215,7 @@ class MainActivity : Activity() {
         fun railAction(glyph: String, label: String, action: () -> Unit) {
             rail.addView(Button(this).apply {
                 text = "$glyph\n$label"; textSize = 8f; isAllCaps = false
-                setTextColor(Color.parseColor("#E5BD70")); setBackgroundColor(Color.TRANSPARENT)
+                setTextColor(if (label == "AI") cyan else Color.parseColor("#E5BD70")); setBackgroundColor(Color.TRANSPARENT)
                 contentDescription = label; setOnClickListener { action() }
             }, LinearLayout.LayoutParams(px(48), px(58)))
         }
@@ -247,7 +250,7 @@ class MainActivity : Activity() {
             "General settings", "Diagnostics", "Connections", "System tools", "Check for updates",
             "Clear conversation context")
         AlertDialog.Builder(this)
-            .setTitle("J.A.R.V.I.S.  /  CONTROL MENU")
+            .setTitle("FUSION COMMAND  /  CONTROL MENU")
             .setItems(items) { _, which ->
                 when (which) {
                     0 -> openModelManager()
@@ -700,6 +703,18 @@ class MainActivity : Activity() {
             box.addView(e)
             return e
         }
+        val personalityLabel = TextView(this).apply {
+            text = "ASSISTANT PERSONALITY"
+            setTextColor(Color.parseColor("#D9A441"))
+            textSize = 12f
+            setPadding(0, px(10), 0, px(4))
+        }
+        box.addView(personalityLabel)
+        val personality = Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, listOf("JARVIS • Refined and conversational", "ULTRON • Tactical and direct"))
+            setSelection(if (store.personality == "ultron") 1 else 0)
+        }
+        box.addView(personality)
         val name = field("Your name", store.name)
         val area = field("Location area", store.area)
         val provider = field("AI mode: hybrid (Qwen online + offline), local, qwen, nvidia or anthropic", store.aiProvider)
@@ -710,14 +725,14 @@ class MainActivity : Activity() {
         val nvidiaKey = field("NVIDIA NIM API key (optional backup)", store.nvidiaApiKey, true)
         val nvidiaModel = field("NVIDIA model ID", store.nvidiaModel)
         val anthropicModel = field("Anthropic model ID", store.anthropicModel)
-        val elKey = field("ElevenLabs API key (Jarvis voice)", store.elevenKey, true)
+        val elKey = field("ElevenLabs API key (ULTRON voice)", store.elevenKey, true)
         val vid = field("ElevenLabs voice ID", store.voiceId)
         val browseVoices = Button(this).apply {
-            text = "FIND BRITISH FEMININE VOICES"
+            text = "FIND BRITISH MALE / ULTRON VOICES"
             setOnClickListener {
                 val apiKey = elKey.text.toString().trim()
                 if (apiKey.isBlank()) {
-                    show("Enter your ElevenLabs API key first, then tap Find British Feminine Voices.")
+                    show("Enter your ElevenLabs API key first, then tap Find British Male / ULTRON Voices.")
                     return@setOnClickListener
                 }
                 store.elevenKey = apiKey
@@ -726,7 +741,7 @@ class MainActivity : Activity() {
                 Thread {
                     var failure: String? = null
                     val choices = try {
-                        val connection = (URL("https://api.elevenlabs.io/v2/voices?accent=british&gender=female&language=en&page_size=100&sort=name&sort_direction=asc")
+                        val connection = (URL("https://api.elevenlabs.io/v2/voices?accent=british&gender=male&language=en&page_size=100&sort=name&sort_direction=asc")
                             .openConnection() as HttpURLConnection).apply {
                             requestMethod = "GET"
                             connectTimeout = 12000
@@ -754,16 +769,16 @@ class MainActivity : Activity() {
                         emptyList()
                     }
                     runOnUiThread {
-                        text = "FIND BRITISH FEMININE VOICES"
+                        text = "FIND BRITISH MALE / ULTRON VOICES"
                         isEnabled = true
                         if (failure != null) {
                             show("Voice search failed: $failure")
                         } else if (choices.isEmpty()) {
-                            show("No British feminine voices are currently available to this ElevenLabs account. Add a suitable voice to My Voices in ElevenLabs, then search again.")
+                            show("No British male voices are currently available to this ElevenLabs account. Add a suitable male voice to My Voices in ElevenLabs, then search again.")
                         } else {
                             val names = choices.map { it.second }.toTypedArray()
                             AlertDialog.Builder(this@MainActivity)
-                                .setTitle("Choose your Friday-inspired voice")
+                                .setTitle("Choose your ULTRON voice")
                                 .setItems(names) { _, selected ->
                                     vid.setText(choices[selected].first)
                                     voiceStatus.text = "VOICE SYSTEM • ${choices[selected].second} SELECTED — SAVE SETTINGS, THEN TEST ONLINE"
@@ -795,7 +810,7 @@ class MainActivity : Activity() {
             }
         }
         val testOfflineVoice = Button(this).apply {
-            text = "TEST OFFLINE • LOCAL FRIDAY"
+            text = "TEST OFFLINE • LOCAL ULTRON"
             setOnClickListener {
                 voiceStatus.text = "VOICE SYSTEM • TESTING ON-DEVICE VOICE…"
                 Speaker.testOfflineVoice()
@@ -818,9 +833,10 @@ class MainActivity : Activity() {
         box.addView(testOfflineVoice)
         box.addView(installOfflineVoice)
         AlertDialog.Builder(this)
-            .setTitle("J.A.R.V.I.S. SETTINGS")
+            .setTitle("JARVIS × ULTRON  /  SETTINGS")
             .setView(ScrollView(this).apply { addView(box) })
             .setPositiveButton("Save") { _, _ ->
+                store.personality = if (personality.selectedItemPosition == 1) "ultron" else "jarvis"
                 store.name = name.text.toString().trim()
                 store.area = area.text.toString().trim()
                 store.apiKey = key.text.toString().trim()
@@ -836,7 +852,7 @@ class MainActivity : Activity() {
                 store.useSpotify = spotify.isChecked
                 store.readAloud = read.isChecked
                 voiceStatus.text = if (store.elevenKey.isBlank()) "VOICE SYSTEM • AUTO / LOCAL VOICE" else "VOICE SYSTEM • AUTO / ONLINE CONFIGURED"
-                show("Settings saved, sir.")
+                show("Settings saved. ${if (store.personality == "ultron") "ULTRON" else "JARVIS"} personality is active, sir.")
             }
             .setNegativeButton("Cancel", null)
             .show()

@@ -12,6 +12,25 @@ internal object ProviderRouting {
     fun candidates(selectedMode: String, configuredOnlineProvider: String): List<String> =
         listOf(primary(selectedMode, configuredOnlineProvider), "qwen", "nvidia", "anthropic").distinct()
 
+    fun isOfflineOnly(selectedMode: String): Boolean = selectedMode == "local"
+
     fun shouldPreferLocal(selectedMode: String, localModelReady: Boolean): Boolean =
-        selectedMode == "local" && localModelReady
+        isOfflineOnly(selectedMode) && localModelReady
+}
+
+/** In-memory circuit breaker: avoid retrying a known-unavailable provider on every prompt. */
+internal class ProviderCooldown(private val cooldownMs: Long = 300_000L) {
+    @Volatile private var retryAfterMs: Long = 0L
+
+    @Synchronized fun recordFailure(nowMs: Long) {
+        retryAfterMs = nowMs + cooldownMs
+    }
+
+    @Synchronized fun recordSuccess() {
+        retryAfterMs = 0L
+    }
+
+    @Synchronized fun isCoolingDown(nowMs: Long): Boolean = nowMs < retryAfterMs
+
+    @Synchronized fun remainingMs(nowMs: Long): Long = (retryAfterMs - nowMs).coerceAtLeast(0L)
 }

@@ -2,6 +2,7 @@ package com.jarvis.assistant
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class ProviderRoutingTest {
@@ -10,6 +11,11 @@ class ProviderRoutingTest {
     }
     @Test fun explicitProviderIsTriedFirstWithoutDuplicates() {
         assertEquals(listOf("anthropic", "qwen", "nvidia"), ProviderRouting.candidates("anthropic", "qwen"))
+    }
+    @Test fun offlineModeNeverSelectsCloudRouting() {
+        assertTrue(ProviderRouting.isOfflineOnly("local"))
+        assertTrue(!ProviderRouting.isOfflineOnly("hybrid"))
+        assertTrue(!ProviderRouting.isOfflineOnly("qwen"))
     }
     @Test fun localModePrefersInstalledModelAndUsesSelectedOnlineFallback() {
         assertTrue(ProviderRouting.shouldPreferLocal("local", true))
