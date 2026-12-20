@@ -21,6 +21,11 @@ class Store(context: Context) {
     private val sp = app.getSharedPreferences("jarvis", Context.MODE_PRIVATE)
     private val secretPrefs = app.getSharedPreferences("jarvis_secure", Context.MODE_PRIVATE)
 
+    /** Selectable response personality; separate from voice and AI provider settings. */
+    var personality: String
+        get() = if (sp.getString("personality", "jarvis") == "ultron") "ultron" else "jarvis"
+        set(v) { sp.edit().putString("personality", if (v.equals("ultron", true)) "ultron" else "jarvis").apply() }
+
     var name: String
         get() = sp.getString("name", "") ?: ""
         set(v) { sp.edit().putString("name", v).apply() }
