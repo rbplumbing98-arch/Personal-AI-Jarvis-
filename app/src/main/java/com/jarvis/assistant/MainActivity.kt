@@ -700,6 +700,18 @@ class MainActivity : Activity() {
             box.addView(e)
             return e
         }
+        val personalityLabel = TextView(this).apply {
+            text = "ASSISTANT PERSONALITY"
+            setTextColor(Color.parseColor("#D9A441"))
+            textSize = 12f
+            setPadding(0, px(10), 0, px(4))
+        }
+        box.addView(personalityLabel)
+        val personality = Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, listOf("JARVIS • Refined and conversational", "ULTRON • Tactical and direct"))
+            setSelection(if (store.personality == "ultron") 1 else 0)
+        }
+        box.addView(personality)
         val name = field("Your name", store.name)
         val area = field("Location area", store.area)
         val provider = field("AI mode: hybrid (Qwen online + offline), local, qwen, nvidia or anthropic", store.aiProvider)
@@ -821,6 +833,7 @@ class MainActivity : Activity() {
             .setTitle("J.A.R.V.I.S. SETTINGS")
             .setView(ScrollView(this).apply { addView(box) })
             .setPositiveButton("Save") { _, _ ->
+                store.personality = if (personality.selectedItemPosition == 1) "ultron" else "jarvis"
                 store.name = name.text.toString().trim()
                 store.area = area.text.toString().trim()
                 store.apiKey = key.text.toString().trim()
@@ -836,7 +849,7 @@ class MainActivity : Activity() {
                 store.useSpotify = spotify.isChecked
                 store.readAloud = read.isChecked
                 voiceStatus.text = if (store.elevenKey.isBlank()) "VOICE SYSTEM • AUTO / LOCAL VOICE" else "VOICE SYSTEM • AUTO / ONLINE CONFIGURED"
-                show("Settings saved, sir.")
+                show("Settings saved. ${if (store.personality == "ultron") "ULTRON" else "JARVIS"} personality is active, sir.")
             }
             .setNegativeButton("Cancel", null)
             .show()
