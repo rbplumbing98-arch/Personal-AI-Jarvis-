@@ -217,7 +217,11 @@ class Brain(context: Context, private val store: Store) {
                 try {
                     val providerStartedAt = SystemClock.elapsedRealtime()
                     answer = when (provider) {
-                        "qwen" -> callQwen(q)
+                        "qwen" -> if (selected == "hybrid" && localReady) {
+                            // Hybrid must not hold the user behind a long cloud timeout.
+                            // If QwenCloud is not quick, release the request to local Qwen.
+                            callQwen(q, connectTimeoutMs = 2500, readTimeoutMs = 4500)
+                        } else callQwen(q)
                         "nvidia" -> callNvidia(q)
                         else -> callClaude(q)
                     }
@@ -424,7 +428,7 @@ class Brain(context: Context, private val store: Store) {
     }
 
     /** QwenCloud OpenAI-compatible chat completions. */
-    private fun callQwen(q: String): String {
+    private fun callQwen(q: String, connectTimeoutMs: Int = 7000, readTimeoutMs: Int = 12000): String {
         val who = store.name.ifBlank { "sir" }
         val system = personalityInstruction(who) +
             "Reply accurately in clear spoken language. User area: ${store.area.ifBlank { "unknown" }}. " +
@@ -443,8 +447,8 @@ class Brain(context: Context, private val store: Store) {
         val c = URL(endpoint).openConnection() as HttpURLConnection
         try {
             c.requestMethod = "POST"
-            c.connectTimeout = 7000
-            c.readTimeout = 12000
+            c.connectTimeout = connectTimeoutMs
+            c.readTimeout = readTimeoutMs
             c.doOutput = true
             c.setRequestProperty("Content-Type", "application/json")
             c.setRequestProperty("Authorization", "Bearer " + store.qwenApiKey)
