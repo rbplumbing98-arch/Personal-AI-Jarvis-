@@ -131,6 +131,16 @@ object LocalAi {
         answer
     }
 
+    /** Release native memory after a failed inference so the next request can reload cleanly. */
+    suspend fun releaseAfterFailure() = mutex.withLock {
+        loadedModel?.let { model ->
+            try { Llama.releaseModel(model) } catch (e: Exception) {
+                Log.w("JarvisPerf", "event=model_release_failure type=${e.javaClass.simpleName}")
+            }
+        }
+        loadedModel = null
+    }
+
     suspend fun removeModel(context: Context) = mutex.withLock {
         loadedModel?.let { Llama.releaseModel(it) }
         loadedModel = null
