@@ -2,6 +2,8 @@ package com.jarvis.assistant
 
 import android.app.DownloadManager
 import android.content.Context
+import android.os.SystemClock
+import android.util.Log
 import android.net.Uri
 import dev.ffmpegkit.llama.Llama
 import dev.ffmpegkit.llama.LlamaConfig
@@ -17,6 +19,10 @@ object LocalAi {
     private const val MODEL_URL = "https://huggingface.co/Qwen/Qwen2.5-3B-Instruct-GGUF/resolve/main/qwen2.5-3b-instruct-q4_k_m.gguf?download=true"
     private val mutex = Mutex()
     private var loadedModel: LlamaModel? = null
+    @Volatile private var lastModelLoadMs: Long = 0L
+    @Volatile private var lastInferenceMs: Long = 0L
+
+    fun performanceSnapshot(): Pair<Long, Long> = lastModelLoadMs to lastInferenceMs
 
     private const val PREFS = "jarvis_local_model"
     private const val KEY_DOWNLOAD_ID = "download_id"
@@ -95,18 +101,29 @@ object LocalAi {
     suspend fun answer(context: Context, prompt: String, systemPrompt: String): String = mutex.withLock {
         val file = modelFile(context)
         if (!hasModel(context)) throw IllegalStateException("No offline model is installed. Open MODELS to download or import one.")
-        val model = loadedModel ?: Llama.loadModel(
-            modelPath = file.absolutePath,
-            config = LlamaConfig(
-                // A smaller context reduces KV-cache memory on Android while retaining enough
-                // room for the compact JARVIS system prompt and a normal user question.
-                contextSize = 1536,
-                threads = minOf(4, Runtime.getRuntime().availableProcessors().coerceAtLeast(2)),
-                gpuLayers = 0
-            )
-        ).also { loadedModel = it }
-        Llama.complete(model, prompt, systemPrompt = systemPrompt, maxTokens = 144)
+        val model = loadedModel ?: run {
+            val loadStarted = SystemClock.elapsedRealtime()
+            Log.i("JarvisPerf", "event=model_load_start file_bytes=${file.length()}")
+            Llama.loadModel(
+                modelPath = file.absolutePath,
+                config = LlamaConfig(
+                    // Keep the memory-conscious context until device benchmarks justify changing it.
+                    contextSize = 1536,
+                    threads = minOf(4, Runtime.getRuntime().availableProcessors().coerceAtLeast(2)),
+                    gpuLayers = 0
+                )
+            ).also {
+                loadedModel = it
+                lastModelLoadMs = SystemClock.elapsedRealtime() - loadStarted
+                Log.i("JarvisPerf", "event=model_load_complete elapsed_ms=$lastModelLoadMs")
+            }
+        }
+        val inferenceStarted = SystemClock.elapsedRealtime()
+        val answer = Llama.complete(model, prompt, systemPrompt = systemPrompt, maxTokens = 144)
             .text.trim().ifBlank { "The offline model returned an empty answer." }
+        lastInferenceMs = SystemClock.elapsedRealtime() - inferenceStarted
+        Log.i("JarvisPerf", "event=inference_complete elapsed_ms=$lastInferenceMs")
+        answer
     }
 
     suspend fun removeModel(context: Context) = mutex.withLock {
