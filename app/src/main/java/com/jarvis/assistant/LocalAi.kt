@@ -94,8 +94,18 @@ object LocalAi {
             if (!valid || partial.length() < 1_500_000_000L) {
                 throw IllegalArgumentException("This is not a complete GGUF language model.")
             }
-            if (target.exists()) target.delete()
-            if (!partial.renameTo(target)) throw IllegalStateException("Could not save the model.")
+            // Preserve a working model until the replacement has been moved into place.
+            val backup = File(target.parentFile, MODEL_FILE_NAME + ".backup")
+            if (backup.exists()) backup.delete()
+            val hadTarget = target.exists()
+            if (hadTarget && !target.renameTo(backup)) {
+                throw IllegalStateException("Could not protect the existing model before replacement.")
+            }
+            if (!partial.renameTo(target)) {
+                if (hadTarget) backup.renameTo(target)
+                throw IllegalStateException("Could not save the imported model. The previous model was preserved.")
+            }
+            backup.delete()
             clearDownloadId(context)
         } catch (e: Exception) {
             partial.delete()
