@@ -189,7 +189,7 @@ class Brain(context: Context, private val store: Store) {
         }
         if (!online() && localReady) {
             metric(requestId, "route_local_offline", requestStartedAt)
-            runLocal(q, key, reply)
+            runLocal(requestId, q, key, reply)
             return
         }
         if (!online() && !localReady) {
