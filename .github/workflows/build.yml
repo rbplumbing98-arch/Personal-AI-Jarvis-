@@ -49,7 +49,7 @@ jobs:
           chmod +x ./gradlew
           ./gradlew --no-daemon --stacktrace :app:lintDebug :app:testDebugUnitTest
       - name: Build stable signed release APK
-        if: steps.signing.outputs.ready == 'true' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        if: steps.signing.outputs.ready == 'true' && github.event_name != 'pull_request'
         env:
           JARVIS_VERSION_CODE: ${{ github.run_number }}
           JARVIS_KEYSTORE_PATH: ${{ runner.temp }}/jarvis-release.jks
@@ -73,12 +73,12 @@ jobs:
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: jarvis-${{ steps.signing.outputs.ready == 'true' && github.ref == 'refs/heads/main' && 'release' || 'debug' }}-${{ github.run_number }}
+          name: jarvis-${{ steps.signing.outputs.ready == 'true' && github.event_name != 'pull_request' && 'release' || 'debug' }}-${{ github.run_number }}
           path: app/build/outputs/apk/final/jarvis.apk
           if-no-files-found: error
           retention-days: 30
       - name: Publish stable signed JARVIS APK
-        if: github.event_name != 'pull_request' && steps.signing.outputs.ready == 'true'
+        if: github.event_name != 'pull_request' && steps.signing.outputs.ready == 'true' && github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: jarvis-build-${{ github.run_number }}
