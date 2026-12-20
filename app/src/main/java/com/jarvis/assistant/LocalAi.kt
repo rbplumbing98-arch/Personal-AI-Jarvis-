@@ -108,7 +108,7 @@ object LocalAi {
                 modelPath = file.absolutePath,
                 config = LlamaConfig(
                     // Keep the memory-conscious context until device benchmarks justify changing it.
-                    contextSize = 1536,
+                    contextSize = 1280,
                     threads = minOf(4, Runtime.getRuntime().availableProcessors().coerceAtLeast(2)),
                     gpuLayers = 0
                 )
@@ -119,7 +119,7 @@ object LocalAi {
             }
         }
         val inferenceStarted = SystemClock.elapsedRealtime()
-        val answer = Llama.complete(model, prompt, systemPrompt = systemPrompt, maxTokens = 144)
+        val answer = Llama.complete(model, prompt, systemPrompt = systemPrompt, maxTokens = 96)
             .text.trim().ifBlank { "The offline model returned an empty answer." }
         lastInferenceMs = SystemClock.elapsedRealtime() - inferenceStarted
         Log.i("JarvisPerf", "event=inference_complete elapsed_ms=$lastInferenceMs")
