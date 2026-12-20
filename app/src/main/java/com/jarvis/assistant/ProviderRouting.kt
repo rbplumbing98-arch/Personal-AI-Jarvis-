@@ -12,6 +12,8 @@ internal object ProviderRouting {
     fun candidates(selectedMode: String, configuredOnlineProvider: String): List<String> =
         listOf(primary(selectedMode, configuredOnlineProvider), "qwen", "nvidia", "anthropic").distinct()
 
+    fun isOfflineOnly(selectedMode: String): Boolean = selectedMode == "local"
+
     fun shouldPreferLocal(selectedMode: String, localModelReady: Boolean): Boolean =
-        selectedMode == "local" && localModelReady
+        isOfflineOnly(selectedMode) && localModelReady
 }
