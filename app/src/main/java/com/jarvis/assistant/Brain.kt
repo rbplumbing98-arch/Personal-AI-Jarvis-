@@ -22,7 +22,7 @@ class Brain(context: Context, private val store: Store) {
     private class ProviderFailure(val userMessage: String) : Exception(userMessage)
     private val ctx = context.applicationContext
     private val main = Handler(Looper.getMainLooper())
-    private val requestSequence = java.util.concurrent.atomic.AtomicLong(0L)
+    private val requestSequence = java.util.concurrent.atomic.AtomicLong(0L)\n    private val qwenCloudCooldown = ProviderCooldown()
     private fun metric(requestId: Long, event: String, startedAt: Long, detail: String = "") {
         val elapsed = SystemClock.elapsedRealtime() - startedAt
         Log.i("JarvisPerf", "request=$requestId event=$event elapsed_ms=$elapsed${if (detail.isBlank()) "" else " detail=$detail"}")
@@ -192,6 +192,19 @@ class Brain(context: Context, private val store: Store) {
             runLocal(requestId, q, key, reply)
             return
         }
+
+        // In Hybrid mode, a recent provider failure must not add another network timeout
+        // to every question. Use local Qwen during the cooldown and retry cloud later.
+        if (selected == "hybrid" && localReady &&
+            (!hasKey(cloudProvider) || qwenCloudCooldown.isCoolingDown(SystemClock.elapsedRealtime()))) {
+            val cooling = qwenCloudCooldown.isCoolingDown(SystemClock.elapsedRealtime())
+            metric(requestId, "route_local_provider_cooldown", requestStartedAt,
+                if (cooling) "provider=$cloudProvider cooldown_ms=${qwenCloudCooldown.remainingMs(SystemClock.elapsedRealtime())}"
+                else "provider=$cloudProvider reason=no_api_key")
+            stage("● OFFLINE BRAIN READY")
+            runLocal(requestId, q, key, reply)
+            return
+        }
         if (!online() && !localReady) {
             return reply("I am offline and no local AI model is installed. Open MODELS to download Qwen2.5 3B, sir.")
         }
@@ -226,9 +239,9 @@ class Brain(context: Context, private val store: Store) {
                         else -> callClaude(q)
                     }
                     usedProvider = provider
-                    metric(requestId, "provider_success", providerStartedAt, "provider=$provider")
+                    if (selected == "hybrid" && provider == cloudProvider) qwenCloudCooldown.recordSuccess()\n                    metric(requestId, "provider_success", providerStartedAt, "provider=$provider")
                 } catch (e: Exception) {
-                    metric(requestId, "provider_failure", requestStartedAt, "provider=$provider type=${e.javaClass.simpleName}")
+                    if (selected == "hybrid" && provider == cloudProvider) qwenCloudCooldown.recordFailure(SystemClock.elapsedRealtime())\n                    metric(requestId, "provider_failure", requestStartedAt, "provider=$provider type=${e.javaClass.simpleName}")
                     failure = listOfNotNull(failure, e.message ?: "$provider request failed").joinToString(" | ")
                 }
             }
