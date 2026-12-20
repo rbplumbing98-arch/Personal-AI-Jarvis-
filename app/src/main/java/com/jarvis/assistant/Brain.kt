@@ -22,7 +22,8 @@ class Brain(context: Context, private val store: Store) {
     private class ProviderFailure(val userMessage: String) : Exception(userMessage)
     private val ctx = context.applicationContext
     private val main = Handler(Looper.getMainLooper())
-    private val requestSequence = java.util.concurrent.atomic.AtomicLong(0L)\n    private val qwenCloudCooldown = ProviderCooldown()
+    private val requestSequence = java.util.concurrent.atomic.AtomicLong(0L)
+    private val qwenCloudCooldown = ProviderCooldown()
     private fun metric(requestId: Long, event: String, startedAt: Long, detail: String = "") {
         val elapsed = SystemClock.elapsedRealtime() - startedAt
         Log.i("JarvisPerf", "request=$requestId event=$event elapsed_ms=$elapsed${if (detail.isBlank()) "" else " detail=$detail"}")
@@ -239,9 +240,11 @@ class Brain(context: Context, private val store: Store) {
                         else -> callClaude(q)
                     }
                     usedProvider = provider
-                    if (selected == "hybrid" && provider == cloudProvider) qwenCloudCooldown.recordSuccess()\n                    metric(requestId, "provider_success", providerStartedAt, "provider=$provider")
+                    if (selected == "hybrid" && provider == cloudProvider) qwenCloudCooldown.recordSuccess()
+                    metric(requestId, "provider_success", providerStartedAt, "provider=$provider")
                 } catch (e: Exception) {
-                    if (selected == "hybrid" && provider == cloudProvider) qwenCloudCooldown.recordFailure(SystemClock.elapsedRealtime())\n                    metric(requestId, "provider_failure", requestStartedAt, "provider=$provider type=${e.javaClass.simpleName}")
+                    if (selected == "hybrid" && provider == cloudProvider) qwenCloudCooldown.recordFailure(SystemClock.elapsedRealtime())
+                    metric(requestId, "provider_failure", requestStartedAt, "provider=$provider type=${e.javaClass.simpleName}")
                     failure = listOfNotNull(failure, e.message ?: "$provider request failed").joinToString(" | ")
                 }
             }
