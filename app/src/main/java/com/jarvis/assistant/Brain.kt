@@ -254,7 +254,7 @@ class Brain(context: Context, private val store: Store) {
                     metric(requestId, "local_fallback_success", localStartedAt)
                     usedLocal = true
                 } catch (e: Exception) {
-                    LocalAi.releaseAfterFailure()
+                    kotlinx.coroutines.runBlocking { LocalAi.releaseAfterFailure() }
                     metric(requestId, "local_fallback_failure", requestStartedAt, "type=${e.javaClass.simpleName}")
                     failure = listOfNotNull(failure, "Offline fallback: " + (e.message ?: "model error")).joinToString(" | ")
                 }
