@@ -150,7 +150,8 @@ class MainActivity : Activity() {
 
         val intelligenceRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         val modelReady = LocalAi.hasModel(this)
-        val diagnosticsText = "AI  •  ${store.aiProvider.uppercase(Locale.ROOT)}\nOFFLINE MODEL  •  ${if (modelReady) "READY" else "NOT INSTALLED"}\nNETWORK  •  ${if (network) "CONNECTED" else "OFFLINE"}"
+        val modelStatus = LocalAi.modelStatus(this)
+        val diagnosticsText = "AI  •  ${store.aiProvider.uppercase(Locale.ROOT)}\nOFFLINE MODEL  •  $modelStatus\nNETWORK  •  ${if (network) "CONNECTED" else "OFFLINE"}"
         intelligenceRow.addView(panel("FUSION CORE  /  DIAGNOSTICS", diagnosticsText), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { setMargins(0, 0, px(5), 0) })
         val eventCard = panel("ULTRON SYSTEMS  /  LIVE ACTIVITY", "QUANTUM CORE INITIALISED\nVOICE INTERFACE READY\nMEMORY CENTRE  •  ${store.memories().size} ENTRIES")
         eventFeed = eventCard.getChildAt(1) as TextView
