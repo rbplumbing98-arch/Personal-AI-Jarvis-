@@ -241,6 +241,7 @@ class Brain(context: Context, private val store: Store) {
                     metric(requestId, "local_fallback_success", localStartedAt)
                     usedLocal = true
                 } catch (e: Exception) {
+                    LocalAi.releaseAfterFailure()
                     metric(requestId, "local_fallback_failure", requestStartedAt, "type=${e.javaClass.simpleName}")
                     failure = listOfNotNull(failure, "Offline fallback: " + (e.message ?: "model error")).joinToString(" | ")
                 }
@@ -328,6 +329,9 @@ class Brain(context: Context, private val store: Store) {
                     main.post { reply(answer) }
                 }
             } catch (e: Throwable) {
+                // Native llama failures can leave a stale model handle or retain scarce RAM.
+                // Release it once the inference mutex has unwound; the next request can reload.
+                try { LocalAi.releaseAfterFailure() } catch (_: Exception) { }
                 metric(requestId, "local_error", localStartedAt, "type=${e.javaClass.simpleName}")
                 if (finished.compareAndSet(false, true)) {
                     main.removeCallbacks(watchdog)
