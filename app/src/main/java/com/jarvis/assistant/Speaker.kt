@@ -71,8 +71,8 @@ object Speaker {
                         else "OFFLINE VOICE NEEDS AN INSTALLED LOCAL VOICE"
                     )
                 }
-                engine.setPitch(.94f)
-                engine.setSpeechRate(.92f)
+                engine.setPitch(.78f)
+                engine.setSpeechRate(.88f)
                 engine.setAudioAttributes(
                     AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANT)
                         .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()
@@ -110,16 +110,16 @@ object Speaker {
     fun say(text: String, flush: Boolean = true) = enqueue(text, Engine.AUTO, flush)
 
     fun testOnlineVoice() = enqueue(
-        "Online voice test. Friday voice system is connected. How may I assist you?",
+        "ULTRON voice test. Systems online. State your command. I am ready.",
         Engine.ONLINE, true
     )
 
     fun testOfflineVoice() = enqueue(
-        "Offline voice test. Friday voice system is running locally on this device.",
+        "ULTRON offline voice test. Systems online. State your command. I am ready.",
         Engine.OFFLINE, true
     )
 
-    fun testVoice() = say("Good evening. All systems are online. How may I assist you today?")
+    fun testVoice() = say("ULTRON online. All systems operational. State your command.")
 
     private fun enqueue(text: String, engine: Engine, flush: Boolean) {
         if (text.isBlank()) return
