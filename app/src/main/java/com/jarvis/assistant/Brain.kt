@@ -178,7 +178,7 @@ class Brain(context: Context, private val store: Store) {
 
         // Explicit Offline mode is a hard boundary: never attempt a cloud provider,
         // even when the local model is missing or damaged.
-        if (selected == "local") {
+        if (ProviderRouting.isOfflineOnly(selected)) {
             if (!localReady) {
                 metric(requestId, "offline_model_unavailable", requestStartedAt)
                 return reply("Offline mode is selected, but the Qwen model is not ready. Open MODELS to verify or download it. No cloud service was contacted.")
